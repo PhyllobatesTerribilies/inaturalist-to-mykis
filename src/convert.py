@@ -604,10 +604,15 @@ _MTBQ_REFERENCE_COLUMNS = [
     "zonalitaet",
 ]
 
-# Spaltenkopf der Änderungs-CSV: id + je Feld ein alt/neu-Paar (MTB + Ortsfelder)
-CHANGE_LOG_COLUMNS = ["id", "MTB_alt", "MTB_neu"] + [
-    f"{col}_{suffix}" for col in _MTBQ_REFERENCE_COLUMNS for suffix in ("alt", "neu")
-]
+# Spaltenkopf der Änderungs-CSV: id + originale Geokoordinaten (die bei der
+# Zuordnung gelöscht werden) + je Feld ein alt/neu-Paar (MTB + Ortsfelder)
+CHANGE_LOG_COLUMNS = [
+    "id",
+    "ostwert2_original",
+    "nordwert2_original",
+    "MTB_alt",
+    "MTB_neu",
+] + [f"{col}_{suffix}" for col in _MTBQ_REFERENCE_COLUMNS for suffix in ("alt", "neu")]
 
 # Spaltenkopf der Namenskonvertierungs-CSV: alle Nutzer-Spalten aus iNaturalist
 # plus Erfasser alt/neu. Fehlende Quellspalten bleiben leer.
@@ -752,6 +757,9 @@ def _copy_reference_row(
 ) -> None:
     """Übernimmt MTB + Ortsfelder aus einer Referenzzeile (verwirft die Rohkoordinaten)."""
     new_mtb = ref_row[mtb_col]
+    # Originale Geokoordinaten sichern, bevor sie gelöscht werden (für die CSV).
+    original_ost = df.at[row_idx, "ostwert2"]
+    original_nord = df.at[row_idx, "nordwert2"]
     df.at[row_idx, "ostwert2"] = None
     df.at[row_idx, "nordwert2"] = None
     df.at[row_idx, "MTB"] = new_mtb
@@ -759,6 +767,8 @@ def _copy_reference_row(
     # Änderungen vor dem Überschreiben erfassen (alt → neu)
     record: dict[str, Any] = {
         "id": row_idx,
+        "ostwert2_original": _csv_value(original_ost),
+        "nordwert2_original": _csv_value(original_nord),
         "MTB_alt": _csv_value(mtbq64),
         "MTB_neu": _csv_value(new_mtb),
     }

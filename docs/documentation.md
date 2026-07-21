@@ -365,7 +365,7 @@ Folgende Daten werden übertragen:
 - ozeanitaet
 - zonalitaet
 
-Die originalen Geokoordinaten des neuen Fundortes (`ostwert2`/`nordwert2`) werden dabei gelöscht – der Fundort wird stattdessen über das MTB verortet.
+Die originalen Geokoordinaten des neuen Fundortes (`ostwert2`/`nordwert2`) werden dabei gelöscht – der Fundort wird stattdessen über das MTB verortet. Die gelöschten Werte bleiben in der `…_changes.csv` als `ostwert2_original`/`nordwert2_original` erhalten.
 
 #### MTB-Wert in der Referenzliste
 
@@ -501,7 +501,7 @@ Zusätzlich zur `.log`-Datei erzeugt das Programm – je nach gewählten Listen 
 
 | Datei                | Wird erstellt             | Inhalt                                                                                                                    |
 | -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `…_changes.csv`      | mit Fundort-Referenzliste | Eine Zeile je zugeordnetem Fundort mit allen Feldänderungen (`MTB_alt`/`MTB_neu` und je Ortsfeld ein `_alt`/`_neu`-Paar). |
+| `…_changes.csv`      | mit Fundort-Referenzliste | Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (`ostwert2_original`/`nordwert2_original`) und allen Feldänderungen (`MTB_alt`/`MTB_neu` und je Ortsfeld ein `_alt`/`_neu`-Paar). |
 | `…_namen.csv`        | mit Namensliste           | Eine Zeile je ersetztem Erfasser: `id`, `user_id`, `user_login`, `user_name`, `erfasser_alt`, `erfasser_neu`.             |
 | `…_namen_unique.csv` | mit Namensliste           | Wie oben, aber jeder Name nur **einmal**, mit Spalte `anzahl` (wie oft er vorkam).                                        |
 

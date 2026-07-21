@@ -1659,7 +1659,7 @@ Wenn das Feld "field:mykis-erfassung" in der Datei vorhanden ist,  wird jede Zei
 <li>ozeanitaet</li>
 <li>zonalitaet</li>
 </ul>
-<p>Die originalen Geokoordinaten des neuen Fundortes (<code>ostwert2</code>/<code>nordwert2</code>) werden dabei gelöscht – der Fundort wird stattdessen über das MTB verortet.</p>
+<p>Die originalen Geokoordinaten des neuen Fundortes (<code>ostwert2</code>/<code>nordwert2</code>) werden dabei gelöscht – der Fundort wird stattdessen über das MTB verortet. Die gelöschten Werte bleiben in der <code>…_changes.csv</code> als <code>ostwert2_original</code>/<code>nordwert2_original</code> erhalten.</p>
 <h4 class="atx" id="mtb-wert-in-der-referenzliste">MTB-Wert in der Referenzliste</h4>
 <p>Der <code>mtb</code>-Wert muss den Quadranten enthalten – mindestens den 16tel-Quadranten. Ein Wert <strong>ohne Komma</strong> (nur die Blatt-Nummer) wird aktuell <strong>nicht</strong> zugeordnet. Ein Punkt (<code>.</code>) zählt wie ein Komma.</p>
 <table>
@@ -1927,7 +1927,7 @@ Fundort-Zuordnung:[0] --&gt; 1626,342 ' → ' 1626.342', 'BASIS_ortslage: 'iNatu
 <tbody><tr>
 <td><code>…_changes.csv</code></td>
 <td>mit Fundort-Referenzliste</td>
-<td>Eine Zeile je zugeordnetem Fundort mit allen Feldänderungen (<code>MTB_alt</code>/<code>MTB_neu</code> und je Ortsfeld ein <code>_alt</code>/<code>_neu</code>-Paar).</td>
+<td>Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (<code>ostwert2_original</code>/<code>nordwert2_original</code>) und allen Feldänderungen (<code>MTB_alt</code>/<code>MTB_neu</code> und je Ortsfeld ein <code>_alt</code>/<code>_neu</code>-Paar).</td>
 </tr>
 <tr>
 <td><code>…_namen.csv</code></td>
