@@ -499,11 +499,11 @@ Fundort-Zuordnung:[0] --> 1626,342 ' → ' 1626.342', 'BASIS_ortslage: 'iNatural
 
 Zusätzlich zur `.log`-Datei erzeugt das Programm – je nach gewählten Listen – strukturierte CSV-Dateien mit demselben Zeitstempel (`;`-getrennt, direkt in Excel zu öffnen).
 
-| Datei                | Wird erstellt             | Inhalt                                                                                                                    |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Datei                | Wird erstellt             | Inhalt                                                                                                                                                                                                 |
+| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `…_changes.csv`      | mit Fundort-Referenzliste | Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (`ostwert2_original`/`nordwert2_original`) und allen Feldänderungen (`MTB_alt`/`MTB_neu` und je Ortsfeld ein `_alt`/`_neu`-Paar). |
-| `…_namen.csv`        | mit Namensliste           | Eine Zeile je ersetztem Erfasser: `id`, `user_id`, `user_login`, `user_name`, `erfasser_alt`, `erfasser_neu`.             |
-| `…_namen_unique.csv` | mit Namensliste           | Wie oben, aber jeder Name nur **einmal**, mit Spalte `anzahl` (wie oft er vorkam).                                        |
+| `…_namen.csv`        | mit Namensliste           | Eine Zeile je ersetztem Erfasser: `id`, `user_id`, `user_login`, `user_name`, `erfasser_alt`, `erfasser_neu`.                                                                                          |
+| `…_namen_unique.csv` | mit Namensliste           | Wie oben, aber jeder Name nur **einmal**, mit Spalte `anzahl` (wie oft er vorkam).                                                                                                                     |
 
 ## 6. Best Practices
 
@@ -554,6 +554,10 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 ---
 
 ## 8 Versions-Historie
+
+### v0.15.0 (2026-08-26)
+
+- Ausgabe Logs verbessert. Nun stehen Excel Zeilen und Inaturlist Id vorne, um einen bessere nachvollziebarkeit zu haben.
 
 ### v0.14.0 (2026-07-15)
 
