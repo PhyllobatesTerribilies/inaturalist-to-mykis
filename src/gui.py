@@ -682,6 +682,12 @@ class App(tk.Tk):
                 log_handle.write(message + "\n")
                 log_handle.flush()
 
+            # Version am Anfang der Log-Datei
+            log_to_file(f"{'='*70}")
+            log_to_file(f"{__app_name__} v{__version__} ({__date__})")
+            log_to_file(f"{'='*70}")
+            log_to_file("")
+
             # Zweites Log: Änderungen der Fundort-Zuordnung als CSV (nur mit
             # Referenzdatei, da nur dann Zuordnungen entstehen).
             change_func: Callable[[dict[str, Any]], None] | None = None

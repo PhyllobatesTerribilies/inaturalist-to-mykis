@@ -511,15 +511,16 @@ def filter_by_erfassung(
     # Jede übersprungene Zeile einzeln – nur in die Log-Datei, nicht ins GUI.
     id_col = resolve_column(df_in, "id")
     for idx in df_in.index[is_erfasst]:
-        teile = []
+        obs_id = None
         if id_col is not None:
             obs_id = df_in.at[idx, id_col]
-            if pd.notna(obs_id) and str(obs_id).strip():
-                teile.append(str(obs_id))
+            if not (pd.notna(obs_id) and str(obs_id).strip()):
+                obs_id = None
         taxon = extract_taxon(df_in.loc[idx])
-        if taxon:
-            teile.append(taxon)
-        log_file(f"Erfassungs-Filter (bereits erfasst) [{idx}]: {' / '.join(teile)}")
+        taxon_str = f": {taxon}" if taxon else ""
+        log_file(
+            f"Erfassungs-Filter (bereits erfasst) [Zeile {idx+2}, iNat ID: {obs_id}]{taxon_str}"
+        )
 
     log_file(f" ")
     return df_filtered
@@ -575,15 +576,16 @@ def filter_by_geoprivacy(
     # Jede übersprungene Zeile einzeln – nur in die Log-Datei, nicht ins GUI.
     id_col = resolve_column(df_in, "id")
     for idx in df_in.index[is_obscured]:
-        teile = []
+        obs_id = None
         if id_col is not None:
             obs_id = df_in.at[idx, id_col]
-            if pd.notna(obs_id) and str(obs_id).strip():
-                teile.append(str(obs_id))
+            if not (pd.notna(obs_id) and str(obs_id).strip()):
+                obs_id = None
         taxon = extract_taxon(df_in.loc[idx])
-        if taxon:
-            teile.append(taxon)
-        log_file(f"Standort-Filter (obscured) [{idx}]: {' / '.join(teile)}")
+        taxon_str = f": {taxon}" if taxon else ""
+        log_file(
+            f"Standort-Filter (obscured) [Zeile {idx+2}, iNat ID: {obs_id}]{taxon_str}"
+        )
 
     log_file(f" ")
     return df_filtered
@@ -608,10 +610,12 @@ _MTBQ_REFERENCE_COLUMNS = [
 # Zuordnung gelöscht werden) + je Feld ein alt/neu-Paar (MTB + Ortsfelder)
 CHANGE_LOG_COLUMNS = [
     "id",
+    "ref_id",
+    "iNat_id",
     "ostwert2_original",
     "nordwert2_original",
-    "MTB_alt",
-    "MTB_neu",
+    "MTB_original",
+    "MTB_referenz",
 ] + [f"{col}_{suffix}" for col in _MTBQ_REFERENCE_COLUMNS for suffix in ("alt", "neu")]
 
 # Spaltenkopf der Namenskonvertierungs-CSV: alle Nutzer-Spalten aus iNaturalist
@@ -723,16 +727,16 @@ def _compute_mtbq(
 
 def _nearest_reference(
     ref_matches: list[tuple[Hashable, pd.Series]], point: Point
-) -> Optional[pd.Series]:
+) -> Optional[tuple[Hashable, pd.Series]]:
     """Referenzzeile mit den nächstgelegenen Koordinaten (oder None, wenn keine hat)."""
-    nearest: Optional[pd.Series] = None
+    nearest: Optional[tuple[Hashable, pd.Series]] = None
     min_distance = float("inf")
-    for _ref_idx, ref_row in ref_matches:
+    for ref_idx, ref_row in ref_matches:
         if pd.notnull(ref_row["ostwert2"]) and pd.notnull(ref_row["nordwert2"]):
             distance = point.distance(Point(ref_row["ostwert2"], ref_row["nordwert2"]))
             if distance < min_distance:
                 min_distance = distance
-                nearest = ref_row
+                nearest = (ref_idx, ref_row)
     return nearest
 
 
@@ -748,6 +752,7 @@ def _optional_cell(df: pd.DataFrame, idx: Hashable, column: str) -> Any:
 
 def _copy_reference_row(
     df: pd.DataFrame,
+    df_in: pd.DataFrame,
     row_idx: Hashable,
     ref_row: pd.Series,
     mtb_col: str,
@@ -760,17 +765,27 @@ def _copy_reference_row(
     # Originale Geokoordinaten sichern, bevor sie gelöscht werden (für die CSV).
     original_ost = df.at[row_idx, "ostwert2"]
     original_nord = df.at[row_idx, "nordwert2"]
+    # ID case-insensitiv aus dem Input-DataFrame lesen
+    id_col = resolve_column(df_in, "id")
+    iNat_id = df_in.at[row_idx, id_col] if id_col else None
+    # Referenz-Zeilen-ID aus der Series selbst extrahieren
+    ref_idx = ref_row.name
     df.at[row_idx, "ostwert2"] = None
     df.at[row_idx, "nordwert2"] = None
     df.at[row_idx, "MTB"] = new_mtb
 
     # Änderungen vor dem Überschreiben erfassen (alt → neu)
+    # Formatiere MTB mit Komma statt Punkt (deutsches Dezimaltrennzeichen)
+    mtb_original_formatted = str(mtbq64).replace(".", ",") if pd.notna(mtbq64) else ""
+    mtb_referenz_formatted = str(new_mtb).replace(".", ",") if pd.notna(new_mtb) else ""
     record: dict[str, Any] = {
-        "id": row_idx,
+        "id": row_idx + 2,
+        "ref_id": ref_idx + 2,
+        "iNat_id": _csv_value(iNat_id),
         "ostwert2_original": _csv_value(original_ost),
         "nordwert2_original": _csv_value(original_nord),
-        "MTB_alt": _csv_value(mtbq64),
-        "MTB_neu": _csv_value(new_mtb),
+        "MTB_original": mtb_original_formatted,
+        "MTB_referenz": mtb_referenz_formatted,
     }
     change_parts = []
     for s in _MTBQ_REFERENCE_COLUMNS:
@@ -783,8 +798,9 @@ def _copy_reference_row(
             record[f"{s}_alt"] = ""
             record[f"{s}_neu"] = ""
     changes = ", ".join(change_parts)
+    changes_str = f": {changes}" if changes else ""
     log_file_func(
-        f"Fundort-Zuordnung:[{row_idx}] --> {mtbq64} ' → ' {new_mtb}', '{changes}"
+        f"Fundort-Zuordnung [Zeile {row_idx+2}, iNat ID: {iNat_id}] {mtbq64} → {new_mtb}{changes_str}"
     )
     if change_func is not None:
         change_func(record)
@@ -796,6 +812,7 @@ def _copy_reference_row(
 
 def _apply_reference_match(
     df: pd.DataFrame,
+    df_in: pd.DataFrame,
     row_idx: Hashable,
     ref_matches: list[tuple[Hashable, pd.Series]],
     point: Point,
@@ -807,25 +824,41 @@ def _apply_reference_match(
 ) -> None:
     """Übernimmt den passenden Referenzeintrag (eindeutig oder nächstgelegen)."""
     if len(ref_matches) == 1:
+        _ref_idx, ref_row = ref_matches[0]
         _copy_reference_row(
-            df, row_idx, ref_matches[0][1], mtb_col, mtbq64, log_file_func, change_func
+            df,
+            df_in,
+            row_idx,
+            ref_row,
+            mtb_col,
+            mtbq64,
+            log_file_func,
+            change_func,
         )
         return
 
     nearest = _nearest_reference(ref_matches, point)
     if nearest is None:
+        id_col = resolve_column(df_in, "id")
+        iNat_id = None
+        if id_col is not None:
+            iNat_id = df_in.at[row_idx, id_col]
+            if not (pd.notna(iNat_id) and str(iNat_id).strip()):
+                iNat_id = None
         log_file_func(
-            f"Fundort-Zuordnung:[{row_idx}] --> Error: Keiner der Referenz 16tel "
+            f"Fundort-Zuordnung [Zeile {row_idx+2}, iNat ID: {iNat_id}] Error: Keiner der Referenz 16tel "
             f"Quadranten [{mtbq16}] hat Geokoordinaten (ostwert2,nordwert2)"
         )
     else:
+        _ref_idx, ref_row = nearest
         _copy_reference_row(
-            df, row_idx, nearest, mtb_col, mtbq64, log_file_func, change_func
+            df, df_in, row_idx, ref_row, mtb_col, mtbq64, log_file_func, change_func
         )
 
 
 def convert_location_to_mtbq64(
     df: pd.DataFrame,
+    df_in: pd.DataFrame,
     mtb_ref_df: pd.DataFrame,
     log_file_func: Callable[[str], None],
     change_func: Optional[Callable[[dict[str, Any]], None]] = None,
@@ -880,6 +913,7 @@ def convert_location_to_mtbq64(
             match_count += 1
             _apply_reference_match(
                 df,
+                df_in,
                 row_idx,
                 ref_map[mtbq16],
                 point,
@@ -1269,10 +1303,16 @@ def build_wirt_series(
 
     # Detail-Log: jede tatsächlich geänderte Wirt-Angabe (nur Log-Datei)
     if log_file_func is not None:
+        id_col = resolve_column(df_in, "id")
         changed = (original != "") & (original != result)
         for idx in df_in.index[changed]:
+            iNat_id = None
+            if id_col is not None:
+                iNat_id = df_in.at[idx, id_col]
+                if not (pd.notna(iNat_id) and str(iNat_id).strip()):
+                    iNat_id = None
             log_file_func(
-                f"Wirt-Konvertierung [{idx}]: '{original.at[idx]}' → '{result.at[idx]}'"
+                f"Wirt-Konvertierung [Zeile {idx+2}, iNat ID: {iNat_id}]: '{original.at[idx]}' → '{result.at[idx]}'"
             )
         log_file_func("")
 
@@ -1419,7 +1459,7 @@ def map_inat_to_mykis(
 
     # 4. Koordinaten → MTB-Quadrant (mit Referenzabgleich)
     convert_location_to_mtbq64(
-        out_df, mtb_ref_df, log_file_func=log_file_func, change_func=change_func
+        out_df, df_in, mtb_ref_df, log_file_func=log_file_func, change_func=change_func
     )
 
     # MTB intern als Float speichern (Punkt statt Komma)
