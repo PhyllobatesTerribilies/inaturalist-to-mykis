@@ -1226,8 +1226,16 @@ def map_coordinates(
     Schreibt Koordinaten (latitude=Nordwert, longitude=Ostwert),
     Foto-Referenz und Ungenauigkeit. Mutiert ``out_df`` in-place.
     """
-    assign_if_exists(out_df, "nordwert2", copy_numeric_column(df_in, "latitude"))
-    assign_if_exists(out_df, "ostwert2", copy_numeric_column(df_in, "longitude"))
+    public_latitude = copy_numeric_column(df_in, "latitude")
+    public_longitude = copy_numeric_column(df_in, "longitude")
+    private_latitude = copy_numeric_column(df_in, "private_latitude")
+    private_longitude = copy_numeric_column(df_in, "private_longitude")
+    has_private_pair = private_latitude.notna() & private_longitude.notna()
+
+    latitude = private_latitude.where(has_private_pair, public_latitude)
+    longitude = private_longitude.where(has_private_pair, public_longitude)
+    assign_if_exists(out_df, "nordwert2", latitude)
+    assign_if_exists(out_df, "ostwert2", longitude)
     # parse_coord_no_separator mutiert out_df in-place (df.at[...]).
     parse_coord_no_separator(out_df, log_file_func)
 

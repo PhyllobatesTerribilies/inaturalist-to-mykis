@@ -18,6 +18,7 @@ from src.convert import (
     extract_name,
     filter_by_erfassung,
     filter_by_geoprivacy,
+    map_coordinates,
     normalize_german_states,
     parse_coord_no_separator,
     resolve_erfasser,
@@ -151,6 +152,23 @@ def test_parse_coord(value, expected):
 def test_parse_coord_nan_bleibt_leer():
     result = _parse_one(float("nan"))
     assert result is None or (isinstance(result, float) and math.isnan(result))
+
+
+def test_map_coordinates_private_pair_and_public_fallback():
+    df_in = pd.DataFrame(
+        {
+            "latitude": [52.1, 52.2],
+            "longitude": [13.1, 13.2],
+            "private_latitude": [48.1, 48.2],
+            "private_longitude": [7.1, None],
+        }
+    )
+    out_df = pd.DataFrame(index=df_in.index, columns=["nordwert2", "ostwert2"])
+
+    map_coordinates(df_in, out_df, lambda message: None)
+
+    assert list(out_df["nordwert2"]) == pytest.approx([48.1, 52.2])
+    assert list(out_df["ostwert2"]) == pytest.approx([7.1, 13.2])
 
 
 # ==============================================================================
