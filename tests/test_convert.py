@@ -261,6 +261,22 @@ def test_build_name_lookup_case_insensitiv_und_leer():
     assert build_name_lookup(df) == {"maxm": "Mustermann, Max"}
 
 
+def test_build_name_lookup_login_kleingeschrieben():
+    df = pd.DataFrame({"user_login": ["InkenL"], "mykis-name": ["Lebold, Inken"]})
+    assert build_name_lookup(df) == {"inkenl": "Lebold, Inken"}
+
+
+def test_resolve_erfasser_login_case_insensitiv(tmp_path):
+    # iNaturalist liefert "inkenl", die Namensliste enthält "InkenL"
+    ref = tmp_path / "namen.csv"
+    ref.write_text(
+        "user_login;mykis-name\nInkenL;Lebold, Inken\n", encoding="utf-8-sig"
+    )
+    df_in = pd.DataFrame({"user_name": ["InkenL"], "user_login": ["inkenl"]})
+    result = resolve_erfasser(df_in, str(ref), False, lambda m: None, lambda m: None)
+    assert list(result) == ["Lebold, Inken"]
+
+
 # ==============================================================================
 # resolve_erfasser – Namenskonvertierung + Änderungs-Datensätze
 # ==============================================================================

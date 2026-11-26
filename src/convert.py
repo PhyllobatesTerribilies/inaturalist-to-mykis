@@ -176,8 +176,12 @@ def build_name_lookup(name_ref_df: pd.DataFrame) -> dict[str, str]:
 
     Erwartet Spalten: user_login, mykis-name (Groß-/Kleinschreibung egal)
 
+    Die Logins werden kleingeschrieben als Schlüssel abgelegt: iNaturalist
+    exportiert ``user_login`` immer in Kleinbuchstaben, die Namensliste enthält
+    sie aber oft in Anzeige-Schreibweise (z. B. "InkenL").
+
     Returns:
-        Dict: user_login → mykis-name
+        Dict: user_login (kleingeschrieben) → mykis-name
     """
     cols = {c.lower().strip(): c for c in name_ref_df.columns}
     login_col = cols.get("user_login")
@@ -194,7 +198,7 @@ def build_name_lookup(name_ref_df: pd.DataFrame) -> dict[str, str]:
         login = str(row[login_col]).strip()
         mykis_name = str(row[mykis_name_col]).strip()
         if login and mykis_name and login != "nan" and mykis_name != "nan":
-            lookup[login] = mykis_name
+            lookup[login.lower()] = mykis_name
     return lookup
 
 
@@ -1122,7 +1126,8 @@ def resolve_erfasser(
         name_lookup = build_name_lookup(name_ref_df)
         if name_lookup:
             login_series = copy_column(df_in, "user_login")
-            lookup_result = login_series.map(name_lookup)
+            # Abgleich ohne Groß-/Kleinschreibung (Schlüssel sind kleingeschrieben)
+            lookup_result = login_series.str.strip().str.lower().map(name_lookup)
             # Lookup-Ergebnis hat Vorrang, Fallback auf extract_name
             applied = (
                 lookup_result.notna() & (lookup_result != "nan") & (lookup_result != "")
