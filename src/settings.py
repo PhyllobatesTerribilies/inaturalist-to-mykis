@@ -32,6 +32,7 @@ ALLOWED_KEYS = frozenset(
         "name_ref",
         "use_login_as_erfasser",
         "filter_obscured",
+        "ort_from_gemeinde",
     }
 )
 

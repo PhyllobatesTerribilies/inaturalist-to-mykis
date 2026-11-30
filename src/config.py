@@ -12,6 +12,8 @@ class AppConfig:
     template_sheet: int = 0
     layouts_dir: Path = Path("assets")
     shapefile_mtb: Path = Path("assets/b25_utm32s/b25_utm32s.shp")
+    # Gemeindegrenzen (BKG VG250, WGS84) – erzeugt mit scripts/build_gemeinden.py
+    gemeinden_gpkg: Path = Path("assets/vg250_gemeinden.gpkg")
     wirt_translations: Path = Path("assets/wirt_uebersetzungen.csv")
     app_icon: Path = Path("assets/app.ico")
     app_logo: Path = Path("assets/inat_to_mykis_icon.png")
@@ -35,6 +37,9 @@ class AppConfig:
 
     def resolve_shapefile_path(self) -> Path:
         return self._resolve_asset(self.shapefile_mtb, "Shapefile")
+
+    def resolve_gemeinden_path(self) -> Path:
+        return self._resolve_asset(self.gemeinden_gpkg, "Gemeindegrenzen")
 
     def resolve_wirt_translations_path(self) -> Path:
         """

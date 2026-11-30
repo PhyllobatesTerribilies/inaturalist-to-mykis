@@ -1222,6 +1222,69 @@ def map_locations(df_in: pd.DataFrame, out_df: pd.DataFrame) -> None:
     )
 
 
+def assign_gemeinde_from_coordinates(
+    df_in: pd.DataFrame,
+    out_df: pd.DataFrame,
+    log: Callable[[str], None],
+    log_file_func: Callable[[str], None],
+) -> None:
+    """
+    Setzt BASIS_ort auf die amtliche Gemeinde, in deren Fläche der Fundpunkt liegt.
+
+    Grundlage sind die Gemeindegrenzen des BKG (VG250, © GeoBasis-DE / BKG).
+    Erwartet bereits geparste WGS84-Koordinaten in ``out_df`` (ostwert2 =
+    Länge, nordwert2 = Breite, siehe map_coordinates). Fundpunkte ohne
+    Koordinate oder außerhalb Deutschlands behalten den Wert aus place_guess.
+    Mutiert ``out_df`` in-place.
+    """
+    if "BASIS_ort" not in out_df.columns:
+        return
+
+    path = AppConfig().resolve_gemeinden_path()
+    log_file_func(f"Lade Gemeindegrenzen: {path}")
+    gemeinden = gpd.read_file(path)
+
+    ost = pd.to_numeric(out_df["ostwert2"], errors="coerce")
+    nord = pd.to_numeric(out_df["nordwert2"], errors="coerce")
+    valid = ost.notna() & nord.notna()
+    points = gpd.GeoDataFrame(
+        geometry=gpd.points_from_xy(ost[valid], nord[valid]),
+        index=out_df.index[valid],
+        crs="EPSG:4326",
+    )
+    hits = gpd.sjoin(points, gemeinden[["GEN", "geometry"]], predicate="within")
+    # Punkt exakt auf einer Grenze → mehrere Treffer; der erste gilt
+    gemeinde = hits[~hits.index.duplicated()]["GEN"]
+
+    id_col = copy_column(df_in, "id")
+    changed = 0
+    for idx, name in gemeinde.items():
+        old = out_df.at[idx, "BASIS_ort"]
+        if old != name:
+            changed += 1
+            log_file_func(
+                f"Gemeinde-Zuordnung [iNat ID: {id_col.get(idx, '')}] "
+                f"'{'' if pd.isna(old) else old}' → '{name}'"
+            )
+        out_df.at[idx, "BASIS_ort"] = name
+
+    outside = int(valid.sum()) - len(gemeinde)
+    missing = int((~valid).sum())
+    log(
+        f"🏘️  Gemeinde-Zuordnung: {len(gemeinde)} Fundort(e) einer Gemeinde "
+        f"zugeordnet ({changed} gegenüber place_guess geändert)"
+    )
+    if outside or missing:
+        log(
+            f"   ⚠️  {outside + missing} ohne Gemeinde (außerhalb Deutschlands "
+            f"oder ohne Koordinate) – Ort aus place_guess übernommen"
+        )
+    log_file_func(
+        f"Gemeinde-Zuordnung: {len(gemeinde)} zugeordnet, {changed} geändert, "
+        f"{outside} außerhalb Deutschlands, {missing} ohne Koordinate"
+    )
+
+
 def map_coordinates(
     df_in: pd.DataFrame,
     out_df: pd.DataFrame,
@@ -1393,6 +1456,7 @@ def map_inat_to_mykis(
     name_ref_path: str | None = None,
     use_login_as_erfasser: bool = False,
     filter_obscured: bool = False,
+    ort_from_gemeinde: bool = False,
     log_func: Optional[Callable[[str], None]] = None,
     change_func: Optional[Callable[[dict[str, Any]], None]] = None,
     name_change_func: Optional[Callable[[dict[str, Any]], None]] = None,
@@ -1409,6 +1473,8 @@ def map_inat_to_mykis(
         name_ref_path: optionale Namenszuordnungs-Liste (user_login → mykis-name)
         use_login_as_erfasser: user_login unverändert als Erfasser übernehmen
         filter_obscured: Beobachtungen mit geoprivacy = "obscured" aussortieren
+        ort_from_gemeinde: BASIS_ort aus den Koordinaten über die amtlichen
+            Gemeindegrenzen (VG250) bestimmen statt aus place_guess
         log_func: Logging ins GUI-Protokoll (Fallback: print)
         change_func: optionaler Callback für die Änderungs-CSV der
             Fundort-Zuordnung (Datensatz-Schema: CHANGE_LOG_COLUMNS)
@@ -1466,6 +1532,9 @@ def map_inat_to_mykis(
 
     map_locations(df_in, out_df)
     map_coordinates(df_in, out_df, log_file_func)
+    # Vor dem Referenzabgleich: Ortsfelder aus der Referenzliste haben Vorrang.
+    if ort_from_gemeinde:
+        assign_gemeinde_from_coordinates(df_in, out_df, log, log_file_func)
     map_custom_fields(df_in, out_df, log_file_func)
     map_collector_determiner(df_in, out_df, names_series)
     map_quality(df_in, out_df, log_file_func)

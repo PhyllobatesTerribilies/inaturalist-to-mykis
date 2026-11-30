@@ -11,6 +11,7 @@ import pytest
 from src.convert import (
     _build_reference_map,
     _compute_mtbq,
+    assign_gemeinde_from_coordinates,
     build_name_lookup,
     build_wirt_series,
     dedupe_name_changes,
@@ -438,3 +439,29 @@ def test_dedupe_name_changes():
             "anzahl": 1,
         },
     ]
+
+
+# ==============================================================================
+# assign_gemeinde_from_coordinates – Gemeinde aus Koordinaten (VG250)
+# ==============================================================================
+
+
+def test_assign_gemeinde_from_coordinates():
+    df_in = pd.DataFrame({"id": ["1", "2", "3", "4"]})
+    out_df = pd.DataFrame(
+        {
+            # Erlangen Zentrum, Berlin Brandenburger Tor, Zürich, ohne Koordinate
+            "ostwert2": [11.0040, 13.3777, 8.5417, None],
+            "nordwert2": [49.5897, 52.5163, 47.3769, None],
+            "BASIS_ort": ["Altstadt", "Mitte", "Zürich", "Irgendwo"],
+        }
+    )
+    messages: list[str] = []
+    file_lines: list[str] = []
+    assign_gemeinde_from_coordinates(
+        df_in, out_df, messages.append, file_lines.append
+    )
+    # Deutschland → amtlicher Gemeindename, sonst bleibt place_guess stehen
+    assert out_df["BASIS_ort"].tolist() == ["Erlangen", "Berlin", "Zürich", "Irgendwo"]
+    assert any("2 Fundort(e) einer Gemeinde" in m for m in messages)
+    assert any("1 außerhalb Deutschlands, 1 ohne Koordinate" in l for l in file_lines)

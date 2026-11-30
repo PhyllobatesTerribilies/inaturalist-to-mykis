@@ -87,8 +87,8 @@ class App(tk.Tk):
 
         # Fenster-Konfiguration
         self.title(f"{__app_name__} v{__version__}")
-        self.geometry("840x720")
-        self.minsize(800, 620)
+        self.geometry("840x800")
+        self.minsize(800, 700)
         self._set_window_icon()
 
         # Variablen
@@ -99,6 +99,7 @@ class App(tk.Tk):
         self.var_name_ref = tk.StringVar()
         self.var_use_login_as_erfasser = tk.BooleanVar(value=False)
         self.var_filter_obscured = tk.BooleanVar(value=False)
+        self.var_ort_from_gemeinde = tk.BooleanVar(value=False)
 
         # Zuletzt verwendete Pfade/Optionen laden und Felder vorausfüllen.
         # Danach jede weitere Änderung automatisch mitschreiben.
@@ -133,6 +134,7 @@ class App(tk.Tk):
             bool(data.get("use_login_as_erfasser", False))
         )
         self.var_filter_obscured.set(bool(data.get("filter_obscured", False)))
+        self.var_ort_from_gemeinde.set(bool(data.get("ort_from_gemeinde", False)))
 
     def _install_settings_autosave(self) -> None:
         """Speichert die Einstellungen automatisch, sobald sich ein Feld ändert."""
@@ -142,6 +144,7 @@ class App(tk.Tk):
             self.var_name_ref,
             self.var_use_login_as_erfasser,
             self.var_filter_obscured,
+            self.var_ort_from_gemeinde,
         ):
             var.trace_add("write", lambda *_: self._save_settings())
 
@@ -154,6 +157,7 @@ class App(tk.Tk):
                 "name_ref": self.var_name_ref.get().strip(),
                 "use_login_as_erfasser": bool(self.var_use_login_as_erfasser.get()),
                 "filter_obscured": bool(self.var_filter_obscured.get()),
+                "ort_from_gemeinde": bool(self.var_ort_from_gemeinde.get()),
             }
         )
 
@@ -268,6 +272,17 @@ class App(tk.Tk):
             outer,
             text="Bei obscured verschleiert iNaturalist die Koordinaten – diese "
             "Beobachtungen werden übersprungen (im Log vermerkt).",
+            style="Hint.TLabel",
+        ).pack(anchor="w", padx=38)
+        ttk.Checkbutton(
+            outer,
+            text="Ort = Gemeinde aus Koordinaten  (amtliche Gemeindegrenzen)",
+            variable=self.var_ort_from_gemeinde,
+        ).pack(anchor="w", padx=16, pady=(8, 0))
+        ttk.Label(
+            outer,
+            text="Statt place_guess: Gemeinde, in der der Fundpunkt liegt "
+            "(© GeoBasis-DE / BKG, VG250). Referenzliste hat Vorrang.",
             style="Hint.TLabel",
         ).pack(anchor="w", padx=38)
 
@@ -568,6 +583,7 @@ class App(tk.Tk):
         use_login_as_erfasser = bool(self.var_use_login_as_erfasser.get())
         enable_append = bool(self.var_enable_append.get())
         filter_obscured = bool(self.var_filter_obscured.get())
+        ort_from_gemeinde = bool(self.var_ort_from_gemeinde.get())
 
         # Validierung
         if not inp:
@@ -595,6 +611,7 @@ class App(tk.Tk):
                 Path(name_ref) if name_ref else None,
                 use_login_as_erfasser,
                 filter_obscured,
+                ort_from_gemeinde,
             ),
             daemon=True,
         ).start()
@@ -608,6 +625,7 @@ class App(tk.Tk):
         name_ref: Path | None = None,
         use_login_as_erfasser: bool = False,
         filter_obscured: bool = False,
+        ort_from_gemeinde: bool = False,
     ) -> None:
         """
         Führt Konvertierung durch (läuft in separatem Thread).
@@ -620,6 +638,7 @@ class App(tk.Tk):
             name_ref: Optionale Namenszuordnungs-Datei (user_login → mykis-name)
             use_login_as_erfasser: Wenn True, wird user_login als Erfasser übernommen
             filter_obscured: Wenn True, werden geoprivacy="obscured"-Zeilen aussortiert
+            ort_from_gemeinde: Wenn True, wird BASIS_ort über die Gemeindegrenzen bestimmt
         """
         log_file: TextIO | None = None
         changes_file: TextIO | None = None
@@ -731,6 +750,7 @@ class App(tk.Tk):
                 name_ref_path=str(name_ref) if name_ref else None,
                 use_login_as_erfasser=use_login_as_erfasser,
                 filter_obscured=filter_obscured,
+                ort_from_gemeinde=ort_from_gemeinde,
                 log_func=self.log,
                 log_file_func=log_to_file,
                 change_func=change_func,

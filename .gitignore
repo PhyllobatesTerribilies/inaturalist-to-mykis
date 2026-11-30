@@ -9,3 +9,5 @@ medien_docs/
 *.log
 logs/
 settings.json
+# BKG-Rohdaten (VG250), Quelle für assets/vg250_gemeinden.gpkg
+data/
