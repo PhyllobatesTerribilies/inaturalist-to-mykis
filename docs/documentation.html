@@ -1615,6 +1615,22 @@ Minimum:  3 Teile erforderlich</code></pre>
 
 4+ Teile: Zweiter Teil
   "Meilwald, Erlangen, Bayern, DE" → "Erlangen"</code></pre>
+<p><strong>Option „Ort = Gemeinde aus Koordinaten (amtliche Gemeindegrenzen)“</strong></p>
+<p><code>place_guess</code> enthält oft einen Ortsteil oder den nächstgelegenen Ort statt der Gemeinde, auf deren Gebiet der Fund tatsächlich liegt. Ist die Option aktiviert, bestimmt das Programm <code>BASIS_ort</code> stattdessen aus den Koordinaten: Eingetragen wird der amtliche Name der Gemeinde, in deren Fläche der Fundpunkt liegt.</p>
+<pre><code class="fenced-code-block">place_guess        Koordinate liegt in   → BASIS_ort
+"Cottbus"          Gemeinde Jänschwalde  → "Jänschwalde"
+"Müggelheim"       Berlin                → "Berlin"
+"Schwedt"          Schwedt/Oder          → "Schwedt/Oder"</code></pre>
+<ul>
+<li>Bei verdeckten Beobachtungen werden die privaten Originalkoordinaten verwendet, sofern sie im Export enthalten sind.</li>
+<li>Funde außerhalb Deutschlands oder ohne Koordinate behalten den Ort aus <code>place_guess</code>.</li>
+<li>Ist eine Fundort-Referenzliste gewählt und wird ein Fund einem Referenz-Fundort zugeordnet, haben die Ortsfelder der Referenzliste weiterhin Vorrang.</li>
+<li>Jede Änderung gegenüber <code>place_guess</code> wird in der Log-Datei vermerkt (siehe Kapitel 5).</li>
+<li>Die Zuordnung läuft vollständig offline, es werden keine Koordinaten an externe Dienste gesendet.</li>
+</ul>
+<p><strong>Datengrundlage:</strong> Verwaltungsgebiete 1:250 000 (VG250), Gemeindegrenzen, Stand 01.01.2026, unvereinfacht.<br>
+Quelle: © GeoBasis-DE / BKG (2026), Lizenz <a href="https://www.govdata.de/dl-de/by-2-0">Datenlizenz Deutschland – Namensnennung – Version 2.0</a>.<br>
+Die Datei <code>assets/vg250_gemeinden.gpkg</code> wird mit <code>scripts/build_gemeinden.py</code> aus dem <a href="https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/">BKG-Download</a> erzeugt und kann so jährlich aktualisiert werden.</p>
 <h4 class="atx" id="standortbeschreibung-basis_ortslage">Standortbeschreibung (BASIS_ortslage)</h4>
 <pre><code class="fenced-code-block">Quelle:   place_guess (erster Teil bei 4+ Teilen)
           "Meilwald mit Eisgrube, Erlangen, Bayern, DE" 
@@ -1895,6 +1911,10 @@ Wenn das Feld "field:mykis-erfassung" in der Datei vorhanden ist,  wird jede Zei
 <td>Aussortiert, weil <code>geoprivacy</code> = obscured ist (nur wenn die Option aktiv ist).</td>
 </tr>
 <tr>
+<td><code>Gemeinde-Zuordnung [iNat ID: 4711] 'Cottbus' → 'Jänschwalde'</code></td>
+<td>Der Ort wurde über die Gemeindegrenzen ersetzt (nur wenn die Option aktiv ist, siehe 4.2).</td>
+</tr>
+<tr>
 <td><code>Wirt-Konvertierung [3]: 'coleoptera' → 'KÄFER'</code></td>
 <td>Der Wirt-Wert wurde übersetzt bzw. um „ sp." ergänzt.</td>
 </tr>
@@ -1978,6 +1998,13 @@ Zurzeit werden folgeden Felder in der Konvertierung verwendet:</p>
 </ol>
 <hr>
 <h2 class="atx" id="8-versions-historie">8 Versions-Historie</h2>
+<h3 class="atx" id="v0160-2026-11-30">v0.16.0 (2026-11-30)</h3>
+<ul>
+<li>Neue Option „Ort = Gemeinde aus Koordinaten“: <code>BASIS_ort</code> wird über die amtlichen Gemeindegrenzen (BKG VG250) aus den Koordinaten bestimmt statt aus <code>place_guess</code> (siehe 4.2)</li>
+<li>Bugfix: Bei verdeckten Beobachtungen (geoprivacy = obscured) wurden die privaten Originalkoordinaten nicht übernommen</li>
+<li>Bugfix Namensliste: <code>user_login</code> wird jetzt ohne Groß-/Kleinschreibung abgeglichen (z. B. „InkenL“ in der Liste passt zu „inkenl“ aus iNaturalist)</li>
+<li>Programmfenster etwas höher (800 px), damit das Protokoll trotz zusätzlicher Option sichtbar bleibt</li>
+</ul>
 <h3 class="atx" id="v0150-2026-08-26">v0.15.0 (2026-08-26)</h3>
 <ul>
 <li>Ausgabe Logs verbessert. Nun stehen Excel Zeilen und Inaturlist Id vorne, um einen bessere nachvollziebarkeit zu haben.</li>

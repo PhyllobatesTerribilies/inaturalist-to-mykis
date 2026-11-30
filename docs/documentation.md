@@ -320,6 +320,27 @@ Adaptive Logik basierend auf Anzahl der Teile in place_guess:
   "Meilwald, Erlangen, Bayern, DE" → "Erlangen"
 ```
 
+**Option „Ort = Gemeinde aus Koordinaten (amtliche Gemeindegrenzen)“**
+
+`place_guess` enthält oft einen Ortsteil oder den nächstgelegenen Ort statt der Gemeinde, auf deren Gebiet der Fund tatsächlich liegt. Ist die Option aktiviert, bestimmt das Programm `BASIS_ort` stattdessen aus den Koordinaten: Eingetragen wird der amtliche Name der Gemeinde, in deren Fläche der Fundpunkt liegt.
+
+```
+place_guess        Koordinate liegt in   → BASIS_ort
+"Cottbus"          Gemeinde Jänschwalde  → "Jänschwalde"
+"Müggelheim"       Berlin                → "Berlin"
+"Schwedt"          Schwedt/Oder          → "Schwedt/Oder"
+```
+
+- Bei verdeckten Beobachtungen werden die privaten Originalkoordinaten verwendet, sofern sie im Export enthalten sind.
+- Funde außerhalb Deutschlands oder ohne Koordinate behalten den Ort aus `place_guess`.
+- Ist eine Fundort-Referenzliste gewählt und wird ein Fund einem Referenz-Fundort zugeordnet, haben die Ortsfelder der Referenzliste weiterhin Vorrang.
+- Jede Änderung gegenüber `place_guess` wird in der Log-Datei vermerkt (siehe Kapitel 5).
+- Die Zuordnung läuft vollständig offline, es werden keine Koordinaten an externe Dienste gesendet.
+
+**Datengrundlage:** Verwaltungsgebiete 1:250 000 (VG250), Gemeindegrenzen, Stand 01.01.2026, unvereinfacht.
+Quelle: © GeoBasis-DE / BKG (2026), Lizenz [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+Die Datei `assets/vg250_gemeinden.gpkg` wird mit `scripts/build_gemeinden.py` aus dem [BKG-Download](https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/) erzeugt und kann so jährlich aktualisiert werden.
+
 #### Standortbeschreibung (BASIS_ortslage)
 
 ```
@@ -480,6 +501,7 @@ Die meisten Einzelzeilen beginnen mit dem Schritt und dem Datensatz-Index `[idx]
 | `Warnung: 2 Referenz-Einträge ohne Quadrant werden keinem Fund zugeordnet (z.B. 1626)`                      | Referenzeinträge mit MTB ohne Komma/Quadrant werden ignoriert (siehe 4.4).                        |
 | `Erfassungs-Filter (bereits erfasst) [25]: 288123 / Amanita muscaria`                                       | Aussortiert, weil `field:mykis-erfassung` = Ja/Yes ist.                                           |
 | `Standort-Filter (obscured) [7]: 4711 / Boletus edulis`                                                     | Aussortiert, weil `geoprivacy` = obscured ist (nur wenn die Option aktiv ist).                    |
+| `Gemeinde-Zuordnung [iNat ID: 4711] 'Cottbus' → 'Jänschwalde'`                                              | Der Ort wurde über die Gemeindegrenzen ersetzt (nur wenn die Option aktiv ist, siehe 4.2).        |
 | `Wirt-Konvertierung [3]: 'coleoptera' → 'KÄFER'`                                                            | Der Wirt-Wert wurde übersetzt bzw. um „ sp." ergänzt.                                             |
 | `Namenskonvertierung:[3] user_login 'maxm': 'M, Max' → 'Mustermann, Max'`                                   | Der Erfasser wurde über die Namensliste ersetzt.                                                  |
 | `Qualität[9]: unbekannter Wert '...' wird ignoriert`                                                        | Im Feld `field:mykis-qualität` stand ein nicht gelisteter Wert; die Zelle bleibt leer.            |
@@ -554,6 +576,13 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 ---
 
 ## 8 Versions-Historie
+
+### v0.16.0 (2026-11-30)
+
+- Neue Option „Ort = Gemeinde aus Koordinaten“: `BASIS_ort` wird über die amtlichen Gemeindegrenzen (BKG VG250) aus den Koordinaten bestimmt statt aus `place_guess` (siehe 4.2)
+- Bugfix: Bei verdeckten Beobachtungen (geoprivacy = obscured) wurden die privaten Originalkoordinaten nicht übernommen
+- Bugfix Namensliste: `user_login` wird jetzt ohne Groß-/Kleinschreibung abgeglichen (z. B. „InkenL“ in der Liste passt zu „inkenl“ aus iNaturalist)
+- Programmfenster etwas höher (800 px), damit das Protokoll trotz zusätzlicher Option sichtbar bleibt
 
 ### v0.15.0 (2026-08-26)
 
