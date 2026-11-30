@@ -581,8 +581,8 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 
 - Neue Option „Ort = Gemeinde aus Koordinaten“: `BASIS_ort` wird über die amtlichen Gemeindegrenzen (BKG VG250) aus den Koordinaten bestimmt statt aus `place_guess` (siehe 4.2)
 - Bugfix: Bei verdeckten Beobachtungen (geoprivacy = obscured) wurden die privaten Originalkoordinaten nicht übernommen
-- Bugfix Namensliste: `user_login` wird jetzt ohne Groß-/Kleinschreibung abgeglichen (z. B. „InkenL“ in der Liste passt zu „inkenl“ aus iNaturalist)
-- Programmfenster etwas höher (800 px), damit das Protokoll trotz zusätzlicher Option sichtbar bleibt
+- Bugfix Namensliste: `user_login` wird jetzt ohne Groß-/Kleinschreibung abgeglichen
+- 
 
 ### v0.15.0 (2026-08-26)
 

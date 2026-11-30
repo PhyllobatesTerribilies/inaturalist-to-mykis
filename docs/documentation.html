@@ -1628,8 +1628,8 @@ Minimum:  3 Teile erforderlich</code></pre>
 <li>Jede Änderung gegenüber <code>place_guess</code> wird in der Log-Datei vermerkt (siehe Kapitel 5).</li>
 <li>Die Zuordnung läuft vollständig offline, es werden keine Koordinaten an externe Dienste gesendet.</li>
 </ul>
-<p><strong>Datengrundlage:</strong> Verwaltungsgebiete 1:250 000 (VG250), Gemeindegrenzen, Stand 01.01.2026, unvereinfacht.<br>
-Quelle: © GeoBasis-DE / BKG (2026), Lizenz <a href="https://www.govdata.de/dl-de/by-2-0">Datenlizenz Deutschland – Namensnennung – Version 2.0</a>.<br>
+<p><strong>Datengrundlage:</strong> Verwaltungsgebiete 1:250 000 (VG250), Gemeindegrenzen, Stand 01.01.2026, unvereinfacht.
+Quelle: © GeoBasis-DE / BKG (2026), Lizenz <a href="https://www.govdata.de/dl-de/by-2-0">Datenlizenz Deutschland – Namensnennung – Version 2.0</a>.
 Die Datei <code>assets/vg250_gemeinden.gpkg</code> wird mit <code>scripts/build_gemeinden.py</code> aus dem <a href="https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/">BKG-Download</a> erzeugt und kann so jährlich aktualisiert werden.</p>
 <h4 class="atx" id="standortbeschreibung-basis_ortslage">Standortbeschreibung (BASIS_ortslage)</h4>
 <pre><code class="fenced-code-block">Quelle:   place_guess (erster Teil bei 4+ Teilen)
@@ -2002,8 +2002,8 @@ Zurzeit werden folgeden Felder in der Konvertierung verwendet:</p>
 <ul>
 <li>Neue Option „Ort = Gemeinde aus Koordinaten“: <code>BASIS_ort</code> wird über die amtlichen Gemeindegrenzen (BKG VG250) aus den Koordinaten bestimmt statt aus <code>place_guess</code> (siehe 4.2)</li>
 <li>Bugfix: Bei verdeckten Beobachtungen (geoprivacy = obscured) wurden die privaten Originalkoordinaten nicht übernommen</li>
-<li>Bugfix Namensliste: <code>user_login</code> wird jetzt ohne Groß-/Kleinschreibung abgeglichen (z. B. „InkenL“ in der Liste passt zu „inkenl“ aus iNaturalist)</li>
-<li>Programmfenster etwas höher (800 px), damit das Protokoll trotz zusätzlicher Option sichtbar bleibt</li>
+<li>Bugfix Namensliste: <code>user_login</code> wird jetzt ohne Groß-/Kleinschreibung abgeglichen</li>
+<li></li>
 </ul>
 <h3 class="atx" id="v0150-2026-08-26">v0.15.0 (2026-08-26)</h3>
 <ul>
