@@ -17,6 +17,8 @@ class AppConfig:
     wirt_translations: Path = Path("assets/wirt_uebersetzungen.csv")
     app_icon: Path = Path("assets/app.ico")
     app_logo: Path = Path("assets/inat_to_mykis_icon.png")
+    # Blasse Pilzzeichnungen im Fensterhintergrund (.png, Vorlage: gleichnamige .svg)
+    pilze_dir: Path = Path("assets/pilze")
 
     @staticmethod
     def _project_root() -> Path:
@@ -61,3 +63,7 @@ class AppConfig:
     def resolve_logo_path(self) -> Path:
         """Pfad zum Logo (.png) für Header/Icon-Fallback, ohne Existenzprüfung."""
         return (self._project_root() / self.app_logo).resolve()
+
+    def resolve_pilze_dir(self) -> Path:
+        """Ordner der Hintergrund-Pilze, ohne Existenzprüfung."""
+        return (self._project_root() / self.pilze_dir).resolve()

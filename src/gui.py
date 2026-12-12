@@ -20,7 +20,7 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Any, Callable, TextIO
+from typing import Any, Callable, Literal, TextIO
 
 import pandas as pd
 
@@ -182,13 +182,13 @@ class App(tk.Tk):
         Returns:
             (Eingabefeld, Auswahl-Button) – für Aufrufer, die sie später ändern.
         """
-        block = ttk.Frame(parent)
-        block.pack(fill="x", padx=16, pady=(6, 0))
+        # Ohne gemeinsamen Rahmen: der würde die Hintergrund-Pilze verdecken.
+        ttk.Label(parent, text=label, style="Field.TLabel").pack(
+            anchor="w", padx=16, pady=(6, 0)
+        )
 
-        ttk.Label(block, text=label, style="Field.TLabel").pack(anchor="w")
-
-        row = ttk.Frame(block)
-        row.pack(fill="x", pady=(2, 0))
+        row = ttk.Frame(parent)
+        row.pack(fill="x", padx=16, pady=(2, 0))
         entry = ttk.Entry(row, textvariable=var)
         entry.pack(side="left", fill="x", expand=True)
         button = ttk.Button(row, text=button_text, command=command)
@@ -199,8 +199,8 @@ class App(tk.Tk):
             )
 
         if hint:
-            ttk.Label(block, text=hint, style="Hint.TLabel").pack(
-                anchor="w", pady=(2, 0)
+            ttk.Label(parent, text=hint, style="Hint.TLabel").pack(
+                anchor="w", padx=16, pady=(2, 0)
             )
         return entry, button
 
@@ -212,7 +212,7 @@ class App(tk.Tk):
         outer.pack(fill="both", expand=True)
 
         # --- Dateien ---
-        self._section_title(outer, "Dateien")
+        line_files = self._section_title(outer, "Dateien")
         self._add_file_row(
             outer,
             "iNaturalist-Export  (Pflicht)",
@@ -228,7 +228,7 @@ class App(tk.Tk):
             button_text=self._output_button_text(),
             hint=".xls wird für Mykis/Access empfohlen – auch .xlsx oder .csv möglich.",
         )
-        self._add_file_row(
+        ref_entry, _ = self._add_file_row(
             outer,
             "Fundort-Referenzliste  (optional)",
             self.var_ref,
@@ -236,7 +236,7 @@ class App(tk.Tk):
             hint="Für die MTB-Zuordnung und die Übernahme von Ortsfeldern (Ort, Kreis …).",
             with_clear=True,
         )
-        self._add_file_row(
+        name_ref_entry, _ = self._add_file_row(
             outer,
             "Namensliste  (optional)",
             self.var_name_ref,
@@ -246,7 +246,7 @@ class App(tk.Tk):
         )
 
         # --- Optionen ---
-        self._section_title(outer, "Optionen")
+        line_options = self._section_title(outer, "Optionen")
         ttk.Checkbutton(
             outer,
             text="An bestehende Mykis-Datei anhängen",
@@ -293,7 +293,7 @@ class App(tk.Tk):
 
         # --- Aktionen ---
         actions = ttk.Frame(outer)
-        actions.pack(fill="x", padx=16, pady=(18, 4))
+        actions.pack(anchor="e", padx=16, pady=(18, 4))
         ttk.Button(actions, text="Beenden", command=self.destroy).pack(side="right")
         ttk.Button(
             actions,
@@ -303,7 +303,7 @@ class App(tk.Tk):
         ).pack(side="right", padx=(0, 8))
 
         # --- Protokoll ---
-        self._section_title(outer, "Protokoll")
+        line_log = self._section_title(outer, "Protokoll")
         prot = ttk.Frame(outer)
         prot.pack(fill="both", expand=True, padx=16, pady=(0, 14))
         self.txt = tk.Text(
@@ -326,12 +326,57 @@ class App(tk.Tk):
         self.txt.configure(yscrollcommand=yscroll.set)
         yscroll.pack(side="right", fill="y")
 
-    def _section_title(self, parent: tk.Misc, text: str) -> None:
-        """Abschnittstitel mit dünner Trennlinie darunter."""
+        # Bild, Bezugs-Widget, relx, y, anchor ("s…" = steht auf dem Widget)
+        self._add_background_mushrooms(
+            outer,
+            [
+                ("becherlinge", line_files, 0.40, 0, "s"),
+                ("gruppe", line_files, 1.0, 0, "se"),
+                ("pfifferlinge", self.output_entry, 0.80, 0, "s"),
+                ("morchel", ref_entry, 0.70, 0, "s"),
+                ("boviste", name_ref_entry, 0.93, 0, "s"),
+                ("helmlinge", line_options, 0.56, 0, "s"),
+                ("fliegenpilz", line_options, 0.62, 10, "n"),
+                ("parasol", line_options, 1.0, 8, "ne"),
+                ("schopftintling", line_log, 0.21, 0, "s"),
+                ("steinpilze", line_log, 0.53, 0, "s"),
+            ],
+        )
+
+    def _add_background_mushrooms(
+        self,
+        parent: tk.Misc,
+        placements: list[
+            tuple[str, tk.Misc, float, int, Literal["n", "ne", "s", "se"]]
+        ],
+    ) -> None:
+        """
+        Verteilt blasse Pilzzeichnungen auf die freien Flächen des Fensters.
+
+        Die Bilder liegen hinter allen anderen Widgets, verdecken also nie Text.
+        Ihre Lage hängt an Linien und Feldern und wandert mit der Fensterbreite.
+        Reine Zierde: fehlt ein Bild, startet die App ohne.
+        """
+        folder = self.cfg.resolve_pilze_dir()
+        self._pilze_imgs: list[tk.PhotoImage] = []  # Referenz halten (sonst GC)
+        for name, anchor_widget, relx, y, anchor in placements:
+            try:
+                img = tk.PhotoImage(master=self, file=str(folder / f"{name}.png"))
+            except tk.TclError:
+                continue
+            self._pilze_imgs.append(img)
+            label = ttk.Label(parent, image=img)
+            label.place(in_=anchor_widget, relx=relx, rely=0.0, y=y, anchor=anchor)
+            label.lower()
+
+    def _section_title(self, parent: tk.Misc, text: str) -> ttk.Separator:
+        """Abschnittstitel mit dünner Trennlinie darunter (wird zurückgegeben)."""
         ttk.Label(parent, text=text, style="Section.TLabel").pack(
             anchor="w", padx=16, pady=(16, 3)
         )
-        ttk.Separator(parent).pack(fill="x", padx=16, pady=(0, 6))
+        line = ttk.Separator(parent)
+        line.pack(fill="x", padx=16, pady=(0, 6))
+        return line
 
     # -------------------------------------------------------------------------
     # Aussehen / Fenster-Icon

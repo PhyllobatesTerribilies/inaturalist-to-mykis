@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="204" viewBox="0 0 190 204">
+  <!-- Dezente Hintergrundzeichnung: Parasol mit zwei kleinen Pilzen.
+       Die untere Hälfte bleibt links frei, dort laufen die Hinweistexte. -->
+  <g stroke="#cfded4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Parasol: Stiel mit Knolle, Natterung, Ring -->
+    <path fill="#f3f7f4" d="M108 60 C109 100 109 140 106 178 C102 186 103 195 113 195 C123 195 124 186 120 178 C117 140 117 100 118 60 Z"/>
+    <path fill="none" d="M109 112 l4 3 l4 -3 M108.500 126 l4.500 3 l4.500 -3 M108 140 l5 3 l5 -3 M107.500 154 l5.500 3 l5.500 -3 M107 168 l6 3 l6 -3"/>
+    <path fill="#e9f0eb" d="M101 88 C106 84 120 84 125 88 C124 94 119 97 113 97 C107 97 102 94 101 88 Z"/>
+    <!-- Parasol: Lamellen und Hut -->
+    <path fill="#f3f7f4" d="M36 60 C60 73 166 73 188 60 C160 53 64 53 36 60 Z"/>
+    <path fill="none" d="M62 62 L104 60 M80 66 L107 61 M98 68.500 L110 62 M128 68.500 L116 62 M146 66 L119 61 M164 62 L122 60"/>
+    <path fill="#e4ede7" d="M36 60 C44 34 78 22 100 17 C104 9 121 9 125 17 C148 22 180 34 188 60 C160 53 64 53 36 60 Z"/>
+    <path fill="#d6e3da" stroke="none" d="M102 18 C106 12 119 12 123 18 C118 22 107 22 102 18 Z M76 32 q7 -5 13 -1 q-5 6 -13 1 Z M132 30 q8 -3 13 3 q-8 4 -13 -3 Z M104 34 q8 -5 15 0 q-7 5 -15 0 Z M56 46 q6 -5 12 -1 q-5 5 -12 1 Z M90 45 q6 -4 12 0 q-6 4 -12 0 Z M124 45 q7 -4 13 1 q-7 4 -13 -1 Z M156 45 q7 -3 12 3 q-7 2 -12 -3 Z"/>
+    <!-- Röhrling rechts -->
+    <path fill="#f3f7f4" d="M149 160 C148 172 143 180 144 188 C146 196 168 196 170 188 C171 180 166 172 165 160 Z"/>
+    <path fill="#dde8e1" d="M133 158 C132 138 144 130 157 130 C170 130 182 138 181 158 C181 163 176 164 172 163 C162 161 152 161 142 163 C138 164 133 163 133 158 Z"/>
+    <path fill="none" stroke="#eef4f0" stroke-width="2.200" d="M141 148 C143 141 148 138 153 137"/>
+    <!-- Helmling links -->
+    <path fill="none" stroke-width="2.600" d="M84 168 C83 178 86 186 85 195"/>
+    <path fill="#e4ede7" d="M73 169 C74 156 79 149 84 149 C89 149 94 156 95 169 C88 172 80 172 73 169 Z"/>
+    <path fill="none" d="M79 169 C80 162 81 157 83 153 M89 169 C88 162 87 157 85 153"/>
+    <!-- Boden und Gras -->
+    <path fill="none" d="M66 196 C90 193 160 193 186 196"/>
+    <path fill="none" d="M72 195 q-1 -7 -4 -10 M75 195 q0 -6 2 -9 M128 194 q-1 -9 -5 -13 M131 194 q0 -7 3 -11 M134 194 q2 -4 5 -6 M178 195 q0 -8 4 -12 M175 195 q0 -5 -2 -8"/>
+  </g>
+</svg>

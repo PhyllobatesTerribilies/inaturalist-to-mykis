@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="32" viewBox="0 0 104 32">
+  <!-- Kleine Pilzgruppe, steht auf der Trennlinie von "Dateien" -->
+  <g stroke="#cfded4" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#f3f7f4" d="M69 17 C69 23 67 27 67 32 L79 32 C79 27 77 23 77 17 Z"/>
+    <path fill="#dde8e1" d="M57 17 C57 7 65 3 73 3 C81 3 89 7 89 17 C89 20 86 20 84 19.500 C77 18.500 69 18.500 62 19.500 C60 20 57 20 57 17 Z"/>
+    <path fill="none" stroke-width="2" d="M44 21 C44 25 45 28 44.500 32 M31 25 C31 28 30 30 30.500 32"/>
+    <path fill="#e4ede7" d="M37 21 C38 13 41 9 44 9 C47 9 50 13 51 21 C46 23 42 23 37 21 Z"/>
+    <path fill="#e4ede7" d="M26 25 C26.500 19 29 16 31 16 C33 16 35.500 19 36 25 C33 26.500 29 26.500 26 25 Z"/>
+    <path fill="none" d="M93 32 q0 -6 3 -9 M91 32 q0 -4 -1.500 -6 M96 32 q1 -3 3 -4 M54 32 q0 -5 -2 -7 M20 32 q0 -4 -2 -6 M22 32 q0 -3 2 -5"/>
+  </g>
+</svg>
