@@ -7,10 +7,13 @@ import math
 
 import pandas as pd
 import pytest
+from shapely.geometry import Point
 
 from src.convert import (
     _build_reference_map,
     _compute_mtbq,
+    _nearest_reference,
+    _reference_value,
     assign_gemeinde_from_coordinates,
     build_name_lookup,
     build_wirt_series,
@@ -20,6 +23,7 @@ from src.convert import (
     filter_by_erfassung,
     filter_by_geoprivacy,
     map_coordinates,
+    map_locations,
     normalize_german_states,
     parse_coord_no_separator,
     resolve_erfasser,
@@ -115,6 +119,21 @@ def test_build_reference_map_warnt_bei_fehlendem_quadrant():
     warnungen = [m for m in logs if "ohne Quadrant" in m]
     assert len(warnungen) == 1
     assert "2 Referenz-Einträge" in warnungen[0]
+
+
+def _ref(ost, nord):
+    return pd.Series({"ostwert2": ost, "nordwert2": nord})
+
+
+def test_nearest_reference_misst_echte_entfernung():
+    # Ost: 0,014° = 952 m, Nord: 0,012° = 1336 m → in Grad gewänne der falsche
+    refs = [(0, _ref(13.614, 52.36)), (1, _ref(13.60, 52.372)), (2, _ref(None, None))]
+    nearest = _nearest_reference(refs, Point(13.60, 52.36))
+    assert nearest is not None and nearest[0] == 0
+
+
+def test_nearest_reference_ohne_koordinaten():
+    assert _nearest_reference([(0, _ref(None, None))], Point(13.6, 52.36)) is None
 
 
 # ==============================================================================
@@ -240,6 +259,35 @@ def _state(value):
 )
 def test_normalize_german_states(value, expected):
     assert _state(value) == expected
+
+
+@pytest.mark.parametrize(
+    "place_guess, staat, provinz",
+    [
+        ("Wald, Erlangen, Bayern, DE", "Deutschland", "Bayern"),
+        ("Mitte, BE, Germany", "Deutschland", "Berlin"),
+        ("Wald, Bern, BE, Schweiz", "Schweiz", ""),  # Kanton Bern, nicht Berlin
+        ("Stein, SH, CH", "CH", ""),  # Schaffhausen, nicht Schleswig-Holstein
+    ],
+)
+def test_bundesland_nur_in_deutschland(place_guess, staat, provinz):
+    df_in = pd.DataFrame({"place_guess": [place_guess]})
+    out_df = pd.DataFrame(index=df_in.index, columns=["name_staat", "name_provinz"])
+    map_locations(df_in, out_df)
+    assert out_df.iloc[0].tolist() == [staat, provinz]
+
+
+@pytest.mark.parametrize(
+    "column, value, expected",
+    [
+        ("BASIS_ortslage", 113, "113"),
+        ("BASIS_ortslage", 113.0, "113"),  # Zahlenspalte mit leeren Zellen
+        ("BASIS_ort", "Kiel", "Kiel"),
+        ("hoehenstufe", 2, 2),  # kein Textfeld → unverändert
+    ],
+)
+def test_reference_value(column, value, expected):
+    assert _reference_value(pd.Series({column: value}, dtype=object), column) == expected
 
 
 # ==============================================================================

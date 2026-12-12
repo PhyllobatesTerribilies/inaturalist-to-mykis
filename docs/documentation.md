@@ -126,13 +126,14 @@ Nach dem ausführen des Programms öffnet sich folgendes Fenster:
 - BLAU **Protokoll:** Live-Status und Meldungen
 
 > **Zuletzt verwendete Pfade merken:** Das Programm merkt sich automatisch die
-> Ausgabedatei, die Fundort-Referenzliste, die Namensliste sowie die Optionen und
-> füllt sie beim nächsten Start wieder aus. Die **Eingabedatei** (iNaturalist-Export)
+> Ausgabedatei, die Fundort-Referenzliste, die Namensliste sowie die Optionen
+> (auch „An bestehende Mykis-Datei anhängen“) und füllt sie beim nächsten Start wieder aus. Die **Eingabedatei** (iNaturalist-Export)
 > wird bewusst *nicht* gemerkt, da sie bei jedem Lauf eine andere ist.
 > 
 > Solange im Ausgabefeld schon eine Datei steht, wird sie durch die Auswahl einer
 > neuen Eingabedatei **nicht überschrieben**. Ein automatischer Vorschlag entsteht
-> nur, wenn das Ausgabefeld leer ist – zum Zurücksetzen das Feld einfach leeren.
+> nur, wenn das Ausgabefeld leer ist – zum Zurücksetzen den Text im Feld markieren und
+> löschen (einen eigenen ✕-Knopf haben nur die beiden Listen-Felder).
 > 
 > Gespeichert wird das in der Datei `settings.json` neben dem Programm; sie kann
 > jederzeit gelöscht werden, um wieder mit leeren Feldern zu starten.
@@ -151,6 +152,7 @@ Nach dem ausführen des Programms öffnet sich folgendes Fenster:
 - Nach dem eine Eingabedatei gewählt wurde, wird eine Automatischer Datei Vorschlag vom Programm erzeugt, im selben Ordner wie die Eingabedatei.
   Beispiel: `observations-527425_mykis.xls`
 - Dateiort und Name kann jederzeit geändert werden.
+- Gibt es die Datei schon, fragt das Programm vor dem Konvertieren nach. Bei **Ja** wird ihr bisheriger Inhalt vollständig ersetzt.
 
 **Schritt 3:** Konvertieren
 
@@ -199,6 +201,7 @@ Datei: C:\...\observations-527425_mykis.xls
 **Schritt 4:** Konvertieren
 
 - Neue Daten werden **unten an** die bestehende Datei angehängt
+- Die Werte der vorhandenen Zeilen bleiben unverändert (z. B. Beleg-Nr. `00123`, Datumsfelder)
 - Zur Sicherheit soll vor der Konvertierung ein Backup, von der bestehenden Datei, erzeugt werden.
 
 **Protokoll-Ausgabe (Beispiel):**
@@ -368,6 +371,8 @@ Fallback: place_guess (vorletzter Teil bei 3+ Teilen)
 Minimum:  3 Teile erforderlich
 ```
 
+Das Bundesland wird nur eingetragen, wenn als Land (`name_staat`) Deutschland erkannt wurde. Sonst bleibt das Feld leer, auch wenn kein Land bekannt ist. So wird z. B. der Kanton Bern („Bern, BE, Schweiz“) nicht zu Berlin.
+
 #### Fundort (BASIS_ort)
 
 ```
@@ -435,11 +440,19 @@ Bei verdeckten Beobachtungen (`geoprivacy` = obscured) verschleiert iNaturalist 
 
 Die Fundort-Zuordnung ist nur aktiv, wenn eine Fundort-Referenzliste ausgewählt ist. Diese Liste braucht die Spalten `mtb`, `ostwert2` und `nordwert2`.
 
-**So funktioniert es:** Für jeden neuen Fundort wird aus den Koordinaten der **16tel-Quadrant** bestimmt (z. B. `1626,34`). Liegt in der Referenzliste ein Fundort im selben 16tel-Quadranten, werden dessen Daten übernommen. Passen mehrere, gewinnt der **nächstgelegene** (nach `ostwert2`/`nordwert2`).
+**So funktioniert es:** Für jeden neuen Fundort wird aus den Koordinaten der **16tel-Quadrant** bestimmt (z. B. `1626,34`). Liegt in der Referenzliste ein Fundort im selben 16tel-Quadranten, werden dessen Daten übernommen. Passen mehrere, gewinnt der **nächstgelegene** (tatsächliche Entfernung, berechnet aus `ostwert2`/`nordwert2`).
 
-> ⚠️ Referenz-Fundorte **ohne** Koordinaten werden nicht verwendet – die Referenzliste sollte immer `ostwert2`/`nordwert2` enthalten.
+**Referenz-Fundorte ohne Koordinaten:** Ob sie verwendet werden, hängt davon ab, wie viele Referenz-Fundorte im selben 16tel-Quadranten liegen.
 
-Fällt eine Beobachtung in einen 16tel-Quadranten, für den es zwar Referenz-Einträge gibt, aber **keiner davon Koordinaten** hat, erscheint in der Log-Datei z. B.:
+| Referenz-Fundorte im 16tel-Quadranten | Ergebnis                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| genau einer                           | wird übernommen, **auch ohne** Koordinaten                                           |
+| mehrere, mindestens einer mit Koordinaten | der nächstgelegene wird übernommen, Einträge ohne Koordinaten bleiben unberücksichtigt |
+| mehrere, alle ohne Koordinaten        | keiner wird übernommen, Meldung im Log                                               |
+
+> ⚠️ Die Referenzliste sollte deshalb möglichst immer `ostwert2`/`nordwert2` enthalten.
+
+Gibt es **mehrere** Referenz-Einträge im 16tel-Quadranten, aber **keiner davon hat Koordinaten**, erscheint in der Log-Datei z. B.:
 
 `Fundort-Zuordnung:[25] --> Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (ostwert2,nordwert2)`
 
@@ -568,7 +581,7 @@ Die meisten Einzelzeilen beginnen mit dem Schritt und dem Datensatz-Index `[idx]
 | `Fundort-Zuordnung:[0] --> … 'BASIS_ortslage: 'iNaturalist' → 'OT …'`                                       | Datensatz 0 wurde einem Referenz-Fundort zugeordnet (je Feld alt → neu).                          |
 | `Fundort[12] Fehler: Koordinate (...) liegt nicht in Deutschland (außerhalb der TK25)`                      | Die Koordinaten liegen außerhalb der deutschen TK25-Karte – keine MTB-Zuordnung.                  |
 | `Fundort[7] Fehler: keine gültige Koordinate (...)`                                                         | Der Datensatz hat keine (gültigen) Koordinaten.                                                   |
-| `Fundort-Zuordnung:[25] --> Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (...)` | Der Quadrant ist in der Referenzliste, aber keiner der Einträge dort hat Koordinaten (siehe 4.4). |
+| `Fundort-Zuordnung:[25] --> Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (...)` | Im Quadranten liegen mehrere Referenzeinträge, aber keiner davon hat Koordinaten (siehe 4.4).     |
 | `Warnung: 2 Referenz-Einträge ohne Quadrant werden keinem Fund zugeordnet (z.B. 1626)`                      | Referenzeinträge mit MTB ohne Komma/Quadrant werden ignoriert (siehe 4.4).                        |
 | `Erfassungs-Filter (bereits erfasst) [25]: 288123 / Amanita muscaria`                                       | Aussortiert, weil `field:mykis-erfassung` = Ja/Yes ist.                                           |
 | `Standort-Filter (obscured) [Zeile 9, iNat ID: 4711]: Boletus edulis`                                       | Aussortiert, weil `geoprivacy` = obscured ist und keine privaten Koordinaten vorliegen (nur wenn die Option aktiv ist, siehe 4.3). |
@@ -597,6 +610,13 @@ Zusätzlich zur `.log`-Datei erzeugt das Programm – je nach gewählten Listen 
 | `…_changes.csv`      | mit Fundort-Referenzliste | Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (`ostwert2_original`/`nordwert2_original`) und allen Feldänderungen (`MTB_alt`/`MTB_neu` und je Ortsfeld ein `_alt`/`_neu`-Paar). |
 | `…_namen.csv`        | mit Namensliste           | Eine Zeile je ersetztem Erfasser: `id`, `user_id`, `user_login`, `user_name`, `erfasser_alt`, `erfasser_neu`.                                                                                          |
 | `…_namen_unique.csv` | mit Namensliste           | Wie oben, aber jeder Name nur **einmal**, mit Spalte `anzahl` (wie oft er vorkam).                                                                                                                     |
+
+**Achtung bei der Spalte `id`:** Sie ist in den beiden Dateien unterschiedlich gezählt. Wer Zeilen aus beiden vergleichen will, muss umrechnen.
+
+| Datei           | Bedeutung von `id`                                   | Excel-Zeile im iNaturalist-Export |
+| --------------- | ---------------------------------------------------- | --------------------------------- |
+| `…_changes.csv` | Excel-Zeile (`ref_id` ebenso, in der Referenzliste)  | `id`                              |
+| `…_namen.csv`   | Datensatz-Index, beginnt bei 0                       | `id` + 2                          |
 
 ## 6. Best Practices
 
@@ -650,6 +670,14 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 
 ### Unveröffentlicht
 
+- Bugfix: Die Option „An bestehende Mykis-Datei anhängen“ wird jetzt zusammen mit der Ziel-Datei gemerkt. Bisher war sie nach einem Neustart aus, und die gemerkte Datei wurde ohne Rückfrage überschrieben
+- Vor dem Überschreiben einer vorhandenen Ziel-Datei fragt das Programm nach
+- Bugfix: Bleibt nach dem Filtern keine Beobachtung übrig, wird die Ziel-Datei nicht mehr durch eine leere Datei ersetzt
+- Bugfix Anhängen: Werte in den vorhandenen Zeilen bleiben unverändert (bisher z. B. Beleg-Nr. `00123` → `123`, Datumszellen → Text)
+- Bugfix Fundort-Referenzliste: Eine Zahl als Ortslage (z. B. `113`) bricht die Konvertierung nicht mehr ab
+- Bugfix Fundort-Referenzliste: Der nächstgelegene Fundort wird nach tatsächlicher Entfernung bestimmt. Bisher wurde in Grad verglichen, dadurch galten Fundorte im Osten oder Westen als zu weit entfernt
+- Bugfix: Das Bundesland wird nur noch bei Funden in Deutschland eingetragen (siehe 4.2)
+- Doku: Referenz-Fundorte ohne Koordinaten (4.4) und Spalte `id` der CSV-Dateien (5) richtiggestellt
 - Option „Versteckte Standorte aussortieren“: Verdeckte Beobachtungen (geoprivacy = obscured) bleiben erhalten, wenn die privaten Koordinaten vorhanden sind. Aussortiert werden nur noch verdeckte Beobachtungen ohne private Koordinaten (siehe 4.3)
 - Doku: neuer Überblick „Das Wichtigste auf einen Blick“ mit Entscheidungswegen und häufigen Fragen
 - Doku: Die HTML-Datei wird beim Bauen der EXE automatisch erzeugt und liegt neben dem Programm

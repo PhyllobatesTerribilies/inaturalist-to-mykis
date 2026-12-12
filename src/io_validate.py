@@ -12,6 +12,7 @@ Funktionen:
 from __future__ import annotations
 
 import logging
+from datetime import datetime, time
 from pathlib import Path
 from typing import Any, Sequence, Optional, Callable
 
@@ -38,7 +39,7 @@ def make_logger(
 
 
 def read_any_table(
-    path: Path, min_columns: int = 2, dtype: Any = None
+    path: Path, min_columns: int = 2, dtype: Any = None, verbatim: bool = False
 ) -> pd.DataFrame:
     """
     Liest Tabelle (CSV oder Excel) mit automatischer Format-Erkennung.
@@ -59,6 +60,10 @@ def read_any_table(
         dtype: An pandas durchgereicht. ``str`` liest alle Spalten als Text –
             so bleiben IDs/Beleg-Nr. erhalten und werden nicht zu Floats
             (sonst würde "380337686" zu "380337686.0"). ``None`` = Auto-Typen.
+        verbatim: Zellen unverändert übernehmen, damit sie beim Zurückschreiben
+            gleich bleiben (Anhängen an eine bestehende Datei). Excel behält die
+            Zelltypen (Text "00123", Zahl, Datum), CSV wird als Text gelesen;
+            Einträge wie "NA" bleiben stehen. Hat Vorrang vor ``dtype``.
 
     Returns:
         DataFrame mit geladenen Daten
@@ -67,10 +72,19 @@ def read_any_table(
         ValueError: Wenn keine Methode funktioniert
     """
 
+    excel_dtype = dtype
+    if verbatim:
+        excel_dtype, dtype = object, str
+    # verbatim: nur wirklich leere Zellen gelten als leer, nicht "NA", "null" …
+    keep_na = not verbatim
+    na_values = [""] if verbatim else None
+
     # Versuch 1: Excel (bei .xlsx/.xls Endung)
     if path.suffix.lower() in [".xlsx", ".xls", ".xlsm"]:
         try:
-            return pd.read_excel(path, dtype=dtype)
+            return pd.read_excel(
+                path, dtype=excel_dtype, keep_default_na=keep_na, na_values=na_values
+            )
         except Exception:
             pass  # Falls Excel fehlschlägt, versuche als CSV
 
@@ -79,7 +93,13 @@ def read_any_table(
     # normale utf-8-Dateien – sonst hinge das BOM am ersten Spaltennamen.
     try:
         df = pd.read_csv(
-            path, sep=None, engine="python", encoding="utf-8-sig", dtype=dtype
+            path,
+            sep=None,
+            engine="python",
+            encoding="utf-8-sig",
+            dtype=dtype,
+            keep_default_na=keep_na,
+            na_values=na_values,
         )
         if len(df.columns) >= min_columns:
             logging.debug(f"CSV automatisch geladen: {len(df.columns)} Spalten")
@@ -91,7 +111,13 @@ def read_any_table(
     for sep_name, sep_char in [("Komma", ","), ("Semikolon", ";"), ("Tab", "\t")]:
         try:
             df = pd.read_csv(
-                path, sep=sep_char, engine="python", encoding="utf-8-sig", dtype=dtype
+                path,
+                sep=sep_char,
+                engine="python",
+                encoding="utf-8-sig",
+                dtype=dtype,
+                keep_default_na=keep_na,
+                na_values=na_values,
             )
             if len(df.columns) >= min_columns:
                 logging.debug(f"CSV mit {sep_name} geladen: {len(df.columns)} Spalten")
@@ -103,7 +129,13 @@ def read_any_table(
     for encoding in ["latin-1", "cp1252"]:
         try:
             df = pd.read_csv(
-                path, sep=None, engine="python", encoding=encoding, dtype=dtype
+                path,
+                sep=None,
+                engine="python",
+                encoding=encoding,
+                dtype=dtype,
+                keep_default_na=keep_na,
+                na_values=na_values,
             )
             if len(df.columns) >= min_columns:
                 logging.debug(f"CSV mit Encoding {encoding} geladen")
@@ -113,7 +145,13 @@ def read_any_table(
 
     # Versuch 5: Fallback ohne Validierung (letzter Versuch)
     try:
-        df = pd.read_csv(path, engine="python", dtype=dtype)
+        df = pd.read_csv(
+            path,
+            engine="python",
+            dtype=dtype,
+            keep_default_na=keep_na,
+            na_values=na_values,
+        )
         logging.warning(
             f"CSV mit Fallback geladen: {len(df.columns)} Spalten (möglicherweise falsch!)"
         )
@@ -191,6 +229,11 @@ def _save_xls_with_xlwt(
     # MTB als Zahl mit deutschem Dezimalformat (0,000) statt als Text schreiben
     style_mtb = xlwt.XFStyle()
     style_mtb.num_format_str = "0.000"
+    # Datumszellen (z.B. aus einer bestehenden mykdaten.xls) bleiben Datumszellen
+    style_date = xlwt.XFStyle()
+    style_date.num_format_str = "DD.MM.YYYY"
+    style_datetime = xlwt.XFStyle()
+    style_datetime.num_format_str = "DD.MM.YYYY HH:MM:SS"
     mtb_col_idx = list(df.columns).index("MTB") if "MTB" in df.columns else None
 
     for col_idx, col_name in enumerate(df.columns):
@@ -200,6 +243,10 @@ def _save_xls_with_xlwt(
         for col_idx, value in enumerate(row):
             if pd.isna(value):
                 value = ""
+            elif isinstance(value, datetime):
+                style = style_date if value.time() == time.min else style_datetime
+                worksheet.write(row_idx, col_idx, value, style)
+                continue
             elif not isinstance(value, (str, int, float, bool)):
                 value = str(value)
 

@@ -128,6 +128,9 @@ class App(tk.Tk):
         if not data:
             return
         self.var_output.set(str(data.get("output", "")))
+        # Gehört zur Ziel-Datei: ohne den Haken würde eine gemerkte Datei, an die
+        # angehängt wurde, beim nächsten Lauf überschrieben.
+        self.var_enable_append.set(bool(data.get("enable_append", False)))
         self.var_ref.set(str(data.get("ref", "")))
         self.var_name_ref.set(str(data.get("name_ref", "")))
         self.var_use_login_as_erfasser.set(
@@ -140,6 +143,7 @@ class App(tk.Tk):
         """Speichert die Einstellungen automatisch, sobald sich ein Feld ändert."""
         for var in (
             self.var_output,
+            self.var_enable_append,
             self.var_ref,
             self.var_name_ref,
             self.var_use_login_as_erfasser,
@@ -153,6 +157,7 @@ class App(tk.Tk):
         save_settings(
             {
                 "output": self.var_output.get().strip(),
+                "enable_append": bool(self.var_enable_append.get()),
                 "ref": self.var_ref.get().strip(),
                 "name_ref": self.var_name_ref.get().strip(),
                 "use_login_as_erfasser": bool(self.var_use_login_as_erfasser.get()),
@@ -220,7 +225,7 @@ class App(tk.Tk):
             "Ziel-Datei im Mykis-Format  (Pflicht)",
             self.var_output,
             self.pick_output,
-            button_text="Ziel wählen…",
+            button_text=self._output_button_text(),
             hint=".xls wird für Mykis/Access empfohlen – auch .xlsx oder .csv möglich.",
         )
         self._add_file_row(
@@ -537,13 +542,19 @@ class App(tk.Tk):
 
         Ein bereits gefülltes Ziel-Feld bleibt unangetastet: ein gemerktes oder
         von Hand gewähltes Ziel soll durch eine neue Eingabedatei nicht
-        verloren gehen. Wer neu vorschlagen lassen will, leert das Feld (✕).
+        verloren gehen. Wer neu vorschlagen lassen will, löscht den Text im Feld.
         """
         inp = self.var_input.get().strip()
         if not inp or self.var_output.get().strip():
             return
         stem = Path(inp).stem
         self.var_output.set(str(Path(inp).with_name(f"{stem}_mykis.xls")))
+
+    def _output_button_text(self) -> str:
+        """Beschriftung des Ziel-Buttons passend zum Anhänge-Modus."""
+        if self.var_enable_append.get():
+            return "Datei zum Anhängen wählen…"
+        return "Ziel wählen…"
 
     def _toggle_append_mode(self) -> None:
         """
@@ -556,15 +567,12 @@ class App(tk.Tk):
         - "Ziel wählen" öffnet bestehende Datei zum Anhängen
         """
         enabled = self.var_enable_append.get()
+        self.output_btn.config(text=self._output_button_text())
 
         if enabled:
-            # Anhänge-Modus: Button-Text ändern
-            self.output_btn.config(text="Datei zum Anhängen wählen…")
             # Bisherigen Vorschlag löschen
             self.var_output.set("")
         else:
-            # Normal-Modus: Button-Text zurücksetzen
-            self.output_btn.config(text="Ziel wählen…")
             # Anhänge-Ziel verwerfen und Vorschlag neu generieren – sonst würde
             # die zum Anhängen gewählte Datei im Normal-Modus überschrieben.
             self.var_output.set("")
@@ -598,6 +606,22 @@ class App(tk.Tk):
 
             if not out:
                 messagebox.showwarning("Hinweis", "Bitte eine Ausgabedatei wählen.")
+                return
+
+        # Im Normal-Modus wird die Ziel-Datei ersetzt. Das Feld kann aus der
+        # letzten Sitzung vorausgefüllt sein – daher vor dem Überschreiben fragen.
+        if not enable_append and Path(out).exists():
+            if not messagebox.askyesno(
+                "Ziel-Datei überschreiben?",
+                f"Die Ziel-Datei gibt es schon:\n{out}\n\n"
+                f"Ihr bisheriger Inhalt wird vollständig ersetzt.\n"
+                f"Um neue Zeilen anzufügen, „Nein“ wählen und die Option "
+                f"„An bestehende Mykis-Datei anhängen“ einschalten.\n\n"
+                f"Datei überschreiben?",
+                icon="warning",
+                default="no",
+            ):
+                self.log("\n❌ Abgebrochen: Ziel-Datei wird nicht überschrieben")
                 return
 
         # Thread starten (damit GUI nicht einfriert)
@@ -758,6 +782,23 @@ class App(tk.Tk):
                 name_change_func=name_change_func,
             )
 
+            # Nichts übrig (alles erfasst/gefiltert): Ziel-Datei nicht anfassen –
+            # sonst würde sie durch eine leere Tabelle ersetzt.
+            if out_df.empty:
+                self.log(
+                    f"\n❌ Keine Beobachtungen zu konvertieren – "
+                    f"{out.name} wurde nicht geschrieben."
+                )
+                self._run_on_main(
+                    lambda: messagebox.showwarning(
+                        "Nichts zu konvertieren",
+                        "Nach dem Filtern ist keine Beobachtung übrig.\n\n"
+                        "Die Ziel-Datei wurde nicht geschrieben oder verändert.\n"
+                        "Details siehe Protokoll-Fenster.",
+                    )
+                )
+                return
+
             # Zweite Namens-CSV: jeder Name (user_login) nur einmal, mit Anzahl.
             if name_ref is not None and name_records:
                 unique_rows = dedupe_name_changes(name_records)
@@ -785,8 +826,8 @@ class App(tk.Tk):
                 if not out.exists():
                     self.log("   ⚠️  Datei existiert noch nicht, wird neu erstellt")
                 else:
-                    # Bestehende Datei laden
-                    existing_df = read_any_table(out)
+                    # Bestehende Datei laden (Zellen unverändert übernehmen)
+                    existing_df = read_any_table(out, verbatim=True)
                     self.log(
                         f"   📊 Bestehende Datei: {len(existing_df)} Zeilen, {len(existing_df.columns)} Spalten"
                     )

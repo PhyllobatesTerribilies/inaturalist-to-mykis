@@ -28,6 +28,7 @@ from typing import Any
 ALLOWED_KEYS = frozenset(
     {
         "output",
+        "enable_append",
         "ref",
         "name_ref",
         "use_login_as_erfasser",

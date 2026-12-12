@@ -182,12 +182,13 @@ Hierbei werden neue Fundorte bestehende Fundorten zugeordnet. Hierfür muss dem 
 </ul>
 <blockquote>
 <p><strong>Zuletzt verwendete Pfade merken:</strong> Das Programm merkt sich automatisch die
-Ausgabedatei, die Fundort-Referenzliste, die Namensliste sowie die Optionen und
-füllt sie beim nächsten Start wieder aus. Die <strong>Eingabedatei</strong> (iNaturalist-Export)
+Ausgabedatei, die Fundort-Referenzliste, die Namensliste sowie die Optionen
+(auch „An bestehende Mykis-Datei anhängen“) und füllt sie beim nächsten Start wieder aus. Die <strong>Eingabedatei</strong> (iNaturalist-Export)
 wird bewusst <em>nicht</em> gemerkt, da sie bei jedem Lauf eine andere ist.</p>
 <p>Solange im Ausgabefeld schon eine Datei steht, wird sie durch die Auswahl einer
 neuen Eingabedatei <strong>nicht überschrieben</strong>. Ein automatischer Vorschlag entsteht
-nur, wenn das Ausgabefeld leer ist – zum Zurücksetzen das Feld einfach leeren.</p>
+nur, wenn das Ausgabefeld leer ist – zum Zurücksetzen den Text im Feld markieren und
+löschen (einen eigenen ✕-Knopf haben nur die beiden Listen-Felder).</p>
 <p>Gespeichert wird das in der Datei <code>settings.json</code> neben dem Programm; sie kann
 jederzeit gelöscht werden, um wieder mit leeren Feldern zu starten.</p>
 </blockquote>
@@ -203,6 +204,7 @@ jederzeit gelöscht werden, um wieder mit leeren Feldern zu starten.</p>
 <li>Nach dem eine Eingabedatei gewählt wurde, wird eine Automatischer Datei Vorschlag vom Programm erzeugt, im selben Ordner wie die Eingabedatei.
 Beispiel: <code>observations-527425_mykis.xls</code></li>
 <li>Dateiort und Name kann jederzeit geändert werden.</li>
+<li>Gibt es die Datei schon, fragt das Programm vor dem Konvertieren nach. Bei <strong>Ja</strong> wird ihr bisheriger Inhalt vollständig ersetzt.</li>
 </ul>
 <p><strong>Schritt 3:</strong> Konvertieren</p>
 <ul>
@@ -247,6 +249,7 @@ Datei: C:\...\observations-527425_mykis.xls
 <p><strong>Schritt 4:</strong> Konvertieren</p>
 <ul>
 <li>Neue Daten werden <strong>unten an</strong> die bestehende Datei angehängt</li>
+<li>Die Werte der vorhandenen Zeilen bleiben unverändert (z. B. Beleg-Nr. <code>00123</code>, Datumsfelder)</li>
 <li>Zur Sicherheit soll vor der Konvertierung ein Backup, von der bestehenden Datei, erzeugt werden.</li>
 </ul>
 <p><strong>Protokoll-Ausgabe (Beispiel):</strong></p>
@@ -501,6 +504,7 @@ Fallback: place_guess (vorletzter Teil bei 3+ Teilen)
 
 Minimum:  3 Teile erforderlich
 </code></pre>
+<p>Das Bundesland wird nur eingetragen, wenn als Land (<code>name_staat</code>) Deutschland erkannt wurde. Sonst bleibt das Feld leer, auch wenn kein Land bekannt ist. So wird z. B. der Kanton Bern („Bern, BE, Schweiz“) nicht zu Berlin.</p>
 <h4 id="fundort-basis_ort">Fundort (BASIS_ort)</h4>
 <pre><code>Adaptive Logik basierend auf Anzahl der Teile in place_guess:
 
@@ -577,11 +581,34 @@ Wenn das Feld &quot;field:mykis-erfassung&quot; in der Datei vorhanden ist,  wir
 </table></div>
 <h3 id="44-fundort-zuordnung">4.4 Fundort Zuordnung</h3>
 <p>Die Fundort-Zuordnung ist nur aktiv, wenn eine Fundort-Referenzliste ausgewählt ist. Diese Liste braucht die Spalten <code>mtb</code>, <code>ostwert2</code> und <code>nordwert2</code>.</p>
-<p><strong>So funktioniert es:</strong> Für jeden neuen Fundort wird aus den Koordinaten der <strong>16tel-Quadrant</strong> bestimmt (z. B. <code>1626,34</code>). Liegt in der Referenzliste ein Fundort im selben 16tel-Quadranten, werden dessen Daten übernommen. Passen mehrere, gewinnt der <strong>nächstgelegene</strong> (nach <code>ostwert2</code>/<code>nordwert2</code>).</p>
+<p><strong>So funktioniert es:</strong> Für jeden neuen Fundort wird aus den Koordinaten der <strong>16tel-Quadrant</strong> bestimmt (z. B. <code>1626,34</code>). Liegt in der Referenzliste ein Fundort im selben 16tel-Quadranten, werden dessen Daten übernommen. Passen mehrere, gewinnt der <strong>nächstgelegene</strong> (tatsächliche Entfernung, berechnet aus <code>ostwert2</code>/<code>nordwert2</code>).</p>
+<p><strong>Referenz-Fundorte ohne Koordinaten:</strong> Ob sie verwendet werden, hängt davon ab, wie viele Referenz-Fundorte im selben 16tel-Quadranten liegen.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Referenz-Fundorte im 16tel-Quadranten</th>
+<th>Ergebnis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>genau einer</td>
+<td>wird übernommen, <strong>auch ohne</strong> Koordinaten</td>
+</tr>
+<tr>
+<td>mehrere, mindestens einer mit Koordinaten</td>
+<td>der nächstgelegene wird übernommen, Einträge ohne Koordinaten bleiben unberücksichtigt</td>
+</tr>
+<tr>
+<td>mehrere, alle ohne Koordinaten</td>
+<td>keiner wird übernommen, Meldung im Log</td>
+</tr>
+</tbody>
+</table></div>
 <blockquote>
-<p>⚠️ Referenz-Fundorte <strong>ohne</strong> Koordinaten werden nicht verwendet – die Referenzliste sollte immer <code>ostwert2</code>/<code>nordwert2</code> enthalten.</p>
+<p>⚠️ Die Referenzliste sollte deshalb möglichst immer <code>ostwert2</code>/<code>nordwert2</code> enthalten.</p>
 </blockquote>
-<p>Fällt eine Beobachtung in einen 16tel-Quadranten, für den es zwar Referenz-Einträge gibt, aber <strong>keiner davon Koordinaten</strong> hat, erscheint in der Log-Datei z. B.:</p>
+<p>Gibt es <strong>mehrere</strong> Referenz-Einträge im 16tel-Quadranten, aber <strong>keiner davon hat Koordinaten</strong>, erscheint in der Log-Datei z. B.:</p>
 <p><code>Fundort-Zuordnung:[25] --&gt; Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (ostwert2,nordwert2)</code></p>
 <p>Das bedeutet: Für diese Beobachtung (Index 25) konnte im Quadranten <code>3647,24</code> kein Referenz-Fundort ausgewählt werden – es wird nichts übertragen.</p>
 <p>Folgende Daten werden übertragen:</p>
@@ -826,7 +853,7 @@ Wenn das Feld &quot;field:mykis-erfassung&quot; in der Datei vorhanden ist,  wir
 </tr>
 <tr>
 <td><code>Fundort-Zuordnung:[25] --&gt; Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (...)</code></td>
-<td>Der Quadrant ist in der Referenzliste, aber keiner der Einträge dort hat Koordinaten (siehe 4.4).</td>
+<td>Im Quadranten liegen mehrere Referenzeinträge, aber keiner davon hat Koordinaten (siehe 4.4).</td>
 </tr>
 <tr>
 <td><code>Warnung: 2 Referenz-Einträge ohne Quadrant werden keinem Fund zugeordnet (z.B. 1626)</code></td>
@@ -894,6 +921,28 @@ Fundort-Zuordnung:[0] --&gt; 1626,342 ' → ' 1626.342', 'BASIS_ortslage: 'iNatu
 </tr>
 </tbody>
 </table></div>
+<p><strong>Achtung bei der Spalte <code>id</code>:</strong> Sie ist in den beiden Dateien unterschiedlich gezählt. Wer Zeilen aus beiden vergleichen will, muss umrechnen.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Datei</th>
+<th>Bedeutung von <code>id</code></th>
+<th>Excel-Zeile im iNaturalist-Export</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>…_changes.csv</code></td>
+<td>Excel-Zeile (<code>ref_id</code> ebenso, in der Referenzliste)</td>
+<td><code>id</code></td>
+</tr>
+<tr>
+<td><code>…_namen.csv</code></td>
+<td>Datensatz-Index, beginnt bei 0</td>
+<td><code>id</code> + 2</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="6-best-practices">6. Best Practices</h2>
 <h3 id="61-vorbereitung-in-inaturalist-expot">6.1 Vorbereitung in iNaturalist Expot</h3>
 <p><a href="https://www.inaturalist.org/observations/export?projects%5B%5D=mykis-kartierung">Beobachtungen exportieren · iNaturalist</a></p>
@@ -934,6 +983,14 @@ Zurzeit werden folgeden Felder in der Konvertierung verwendet:</p>
 <h2 id="8-versions-historie">8 Versions-Historie</h2>
 <h3 id="unveröffentlicht">Unveröffentlicht</h3>
 <ul>
+<li>Bugfix: Die Option „An bestehende Mykis-Datei anhängen“ wird jetzt zusammen mit der Ziel-Datei gemerkt. Bisher war sie nach einem Neustart aus, und die gemerkte Datei wurde ohne Rückfrage überschrieben</li>
+<li>Vor dem Überschreiben einer vorhandenen Ziel-Datei fragt das Programm nach</li>
+<li>Bugfix: Bleibt nach dem Filtern keine Beobachtung übrig, wird die Ziel-Datei nicht mehr durch eine leere Datei ersetzt</li>
+<li>Bugfix Anhängen: Werte in den vorhandenen Zeilen bleiben unverändert (bisher z. B. Beleg-Nr. <code>00123</code> → <code>123</code>, Datumszellen → Text)</li>
+<li>Bugfix Fundort-Referenzliste: Eine Zahl als Ortslage (z. B. <code>113</code>) bricht die Konvertierung nicht mehr ab</li>
+<li>Bugfix Fundort-Referenzliste: Der nächstgelegene Fundort wird nach tatsächlicher Entfernung bestimmt. Bisher wurde in Grad verglichen, dadurch galten Fundorte im Osten oder Westen als zu weit entfernt</li>
+<li>Bugfix: Das Bundesland wird nur noch bei Funden in Deutschland eingetragen (siehe 4.2)</li>
+<li>Doku: Referenz-Fundorte ohne Koordinaten (4.4) und Spalte <code>id</code> der CSV-Dateien (5) richtiggestellt</li>
 <li>Option „Versteckte Standorte aussortieren“: Verdeckte Beobachtungen (geoprivacy = obscured) bleiben erhalten, wenn die privaten Koordinaten vorhanden sind. Aussortiert werden nur noch verdeckte Beobachtungen ohne private Koordinaten (siehe 4.3)</li>
 <li>Doku: neuer Überblick „Das Wichtigste auf einen Blick“ mit Entscheidungswegen und häufigen Fragen</li>
 <li>Doku: Die HTML-Datei wird beim Bauen der EXE automatisch erzeugt und liegt neben dem Programm</li>

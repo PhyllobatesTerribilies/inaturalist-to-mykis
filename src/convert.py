@@ -15,6 +15,7 @@ Hauptfunktionen:
 from __future__ import annotations
 
 import logging
+import math
 from pathlib import Path
 from typing import Any, Callable, Hashable, Optional
 
@@ -640,6 +641,12 @@ _MTBQ_REFERENCE_COLUMNS = [
     "zonalitaet",
 ]
 
+# Davon reine Textfelder: Zahlen aus der Referenzliste (z.B. Forstabteilung 113
+# als Ortslage) werden als Text übernommen.
+_MTBQ_TEXT_COLUMNS = frozenset(
+    {"BASIS_ortslage", "BASIS_ort", "name_staat", "name_provinz", "name_kreis"}
+)
+
 # Spaltenkopf der Änderungs-CSV: id + originale Geokoordinaten (die bei der
 # Zuordnung gelöscht werden) + je Feld ein alt/neu-Paar (MTB + Ortsfelder)
 CHANGE_LOG_COLUMNS = [
@@ -762,12 +769,22 @@ def _compute_mtbq(
 def _nearest_reference(
     ref_matches: list[tuple[Hashable, pd.Series]], point: Point
 ) -> Optional[tuple[Hashable, pd.Series]]:
-    """Referenzzeile mit den nächstgelegenen Koordinaten (oder None, wenn keine hat)."""
+    """
+    Referenzzeile mit den nächstgelegenen Koordinaten (oder None, wenn keine hat).
+
+    Ein Längengrad ist kürzer als ein Breitengrad (bei 52° N rund 68 statt
+    111 km). Die Ost-West-Differenz wird daher mit cos(Breite) verkürzt, sonst
+    gälten Fundorte im Osten/Westen als zu weit entfernt.
+    """
+    lon_scale = math.cos(math.radians(point.y))
     nearest: Optional[tuple[Hashable, pd.Series]] = None
     min_distance = float("inf")
     for ref_idx, ref_row in ref_matches:
         if pd.notnull(ref_row["ostwert2"]) and pd.notnull(ref_row["nordwert2"]):
-            distance = point.distance(Point(ref_row["ostwert2"], ref_row["nordwert2"]))
+            distance = math.hypot(
+                (float(ref_row["ostwert2"]) - point.x) * lon_scale,
+                float(ref_row["nordwert2"]) - point.y,
+            )
             if distance < min_distance:
                 min_distance = distance
                 nearest = (ref_idx, ref_row)
@@ -777,6 +794,21 @@ def _nearest_reference(
 def _csv_value(value: Any) -> Any:
     """NaN/None → leeres Feld, sonst unverändert (für die Änderungs-CSV)."""
     return "" if pd.isna(value) else value
+
+
+def _reference_value(ref_row: pd.Series, column: str) -> Any:
+    """
+    Wert eines Ortsfelds aus der Referenzzeile, bei Textfeldern immer als Text.
+
+    Excel liefert Zahlen-Zellen als int/float (113 bzw. 113.0); in eine
+    Text-Spalte geschrieben würde pandas damit die Konvertierung abbrechen.
+    """
+    value = ref_row[column]
+    if column not in _MTBQ_TEXT_COLUMNS or pd.isna(value) or isinstance(value, str):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value)
 
 
 def _optional_cell(df: pd.DataFrame, idx: Hashable, column: str) -> Any:
@@ -824,7 +856,7 @@ def _copy_reference_row(
     change_parts = []
     for s in _MTBQ_REFERENCE_COLUMNS:
         if s in df.columns and s in ref_row.index:
-            old, new = df.at[row_idx, s], ref_row[s]
+            old, new = df.at[row_idx, s], _reference_value(ref_row, s)
             record[f"{s}_alt"] = _csv_value(old)
             record[f"{s}_neu"] = _csv_value(new)
             change_parts.append(f"{s}: '{old}' → '{new}'")
@@ -841,7 +873,7 @@ def _copy_reference_row(
 
     for column in _MTBQ_REFERENCE_COLUMNS:
         if column in df.columns and column in ref_row.index:
-            df.at[row_idx, column] = ref_row[column]
+            df.at[row_idx, column] = _reference_value(ref_row, column)
 
 
 def _apply_reference_match(
@@ -1243,6 +1275,9 @@ def map_locations(df_in: pd.DataFrame, out_df: pd.DataFrame) -> None:
         minimum_parts=3,
     )
     name_provinz = normalize_german_states(name_provinz)
+    # Nur für Deutschland: Kürzel wie "BE", "SH" oder "NW" gibt es auch als
+    # Schweizer Kantone (Bern, Schaffhausen, Nidwalden).
+    name_provinz = name_provinz.where(name_staat == "Deutschland", "")
     assign_if_exists(out_df, "name_provinz", name_provinz)
 
     # Fundort (adaptive Logik: 1-3 Teile→1., 4+→2. Teil)
