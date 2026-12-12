@@ -270,8 +270,8 @@ class App(tk.Tk):
         ).pack(anchor="w", padx=16, pady=(8, 0))
         ttk.Label(
             outer,
-            text="Bei obscured verschleiert iNaturalist die Koordinaten – diese "
-            "Beobachtungen werden übersprungen (im Log vermerkt).",
+            text="Nur ohne private Originalkoordinaten; sind diese vorhanden, "
+            "werden sie verwendet (Übersprungene stehen im Log).",
             style="Hint.TLabel",
         ).pack(anchor="w", padx=38)
         ttk.Checkbutton(
@@ -637,7 +637,8 @@ class App(tk.Tk):
             ref: Optionale Fundort-Referenzdatei (MTB-Abgleich)
             name_ref: Optionale Namenszuordnungs-Datei (user_login → mykis-name)
             use_login_as_erfasser: Wenn True, wird user_login als Erfasser übernommen
-            filter_obscured: Wenn True, werden geoprivacy="obscured"-Zeilen aussortiert
+            filter_obscured: Wenn True, werden geoprivacy="obscured"-Zeilen ohne
+                private Originalkoordinaten aussortiert
             ort_from_gemeinde: Wenn True, wird BASIS_ort über die Gemeindegrenzen bestimmt
         """
         log_file: TextIO | None = None

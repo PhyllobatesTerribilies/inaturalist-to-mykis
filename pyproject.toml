@@ -15,6 +15,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "black>=24.0",
+    "markdown-it-py>=3.0",  # HTML-Doku (scripts/build_docs.py)
     "mypy>=1.10",
     "pytest>=8.0",
     "pyinstaller>=6.0",

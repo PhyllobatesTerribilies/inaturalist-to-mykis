@@ -339,8 +339,8 @@ def test_filter_by_erfassung_nur_ja():
     prefix = "Erfassungs-Filter (bereits erfasst)"
     per_row = [m for m in datei if m.startswith(prefix)]
     assert len(per_row) == 2
-    assert any("[1]: 2 / B" in m for m in per_row)
-    assert any("[4]: 5 / E" in m for m in per_row)
+    assert any("[Zeile 3, iNat ID: 2]: B" in m for m in per_row)
+    assert any("[Zeile 6, iNat ID: 5]: E" in m for m in per_row)
 
     # GUI-Protokoll bekommt nur die Zusammenfassung, keine Einzelzeilen
     assert not any(m.startswith(prefix) for m in gui)
@@ -350,7 +350,10 @@ def test_build_wirt_series_logging():
     # coleoptera → KÄFER (übersetzt); "Boletus" → "Boletus sp." (Gattung);
     # "Quercus robur" bleibt unverändert (zwei Wörter, nicht in Tabelle)
     df = pd.DataFrame(
-        {"field:mykis-substrat/-wirt": ["coleoptera", "Boletus", "Quercus robur", ""]}
+        {
+            "id": [11, 12, 13, 14],
+            "field:mykis-substrat/-wirt": ["coleoptera", "Boletus", "Quercus robur", ""],
+        }
     )
     datei: list[str] = []
     result = build_wirt_series(df, datei.append)
@@ -359,8 +362,8 @@ def test_build_wirt_series_logging():
 
     log_lines = [m for m in datei if m.startswith("Wirt-Konvertierung")]
     assert len(log_lines) == 2  # nur die 2 geänderten Zeilen
-    assert any("[0]: 'coleoptera' → 'KÄFER'" in m for m in log_lines)
-    assert any("[1]: 'Boletus' → 'Boletus sp.'" in m for m in log_lines)
+    assert any("[Zeile 2, iNat ID: 11]: 'coleoptera' → 'KÄFER'" in m for m in log_lines)
+    assert any("[Zeile 3, iNat ID: 12]: 'Boletus' → 'Boletus sp.'" in m for m in log_lines)
 
 
 def test_filter_by_geoprivacy_nur_obscured():
@@ -380,10 +383,40 @@ def test_filter_by_geoprivacy_nur_obscured():
 
     per_row = [m for m in datei if m.startswith("Standort-Filter (obscured)")]
     assert len(per_row) == 2
-    assert any("[1]: 2 / B" in m for m in per_row)
-    assert any("[4]: 5 / E" in m for m in per_row)
+    assert any("[Zeile 3, iNat ID: 2]: B" in m for m in per_row)
+    assert any("[Zeile 6, iNat ID: 5]: E" in m for m in per_row)
     # GUI bekommt nur die Zusammenfassung
     assert not any(m.startswith("Standort-Filter (obscured)") for m in gui)
+
+
+def test_filter_by_geoprivacy_behaelt_obscured_mit_privaten_koordinaten():
+    df = pd.DataFrame(
+        {
+            "id": [1, 2, 3, 4],
+            "geoprivacy": ["obscured", "obscured", "obscured", "open"],
+            "scientific_name": ["A", "B", "C", "D"],
+            "latitude": ["52.5", "52.5", "52.5", "52.5"],
+            "longitude": ["13.4", "13.4", "13.4", "13.4"],
+            # vollständiges Paar / nur Breite / leer / leer
+            "private_latitude": ["49.5897", "49.5897", "", None],
+            "private_longitude": ["11.0040", None, "", None],
+        }
+    )
+    gui: list[str] = []
+    datei: list[str] = []
+    result = filter_by_geoprivacy(df, gui.append, datei.append)
+
+    assert list(result["id"]) == [1, 4]
+    assert any("davon 1 verdeckt" in m for m in gui)
+    per_row = [m for m in datei if m.startswith("Standort-Filter (obscured)")]
+    assert len(per_row) == 2
+    assert not any("iNat ID: 1]" in m for m in per_row)
+
+    # Die behaltene Beobachtung bekommt die privaten, nicht die verschleierten Werte
+    out_df = pd.DataFrame(index=result.index, columns=["nordwert2", "ostwert2"])
+    map_coordinates(result, out_df, lambda message: None)
+    assert list(out_df["nordwert2"]) == pytest.approx([49.5897, 52.5])
+    assert list(out_df["ostwert2"]) == pytest.approx([11.0040, 13.4])
 
 
 def test_filter_by_geoprivacy_ohne_spalte():

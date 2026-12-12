@@ -26,6 +26,17 @@ echo [2/4] Installiere Dependencies...
 python -m pip install --quiet --upgrade
 python -m pip install -r requirements.txt
 
+REM === Dokumentation ===
+echo.
+echo Exportiere Dokumentation als HTML...
+python scripts\build_docs.py
+if errorlevel 1 (
+    echo.
+    echo FEHLER beim Export der Dokumentation!
+    pause
+    exit /b 1
+)
+
 REM === Cleanup ===
 echo.
 echo [3/4] Bereite Build vor...
@@ -42,7 +53,7 @@ echo.
 echo [4/4] Baue EXE...
 echo.
 
-pyinstaller ^
+python -m PyInstaller ^
     --name=inaturalist-to-mykis ^
     --onedir ^
     --noconsole ^
@@ -67,12 +78,34 @@ if errorlevel 1 (
     exit /b 1
 )
 
+REM === Dokumentation neben die EXE legen ===
+copy /Y "docs\documentation.html" "dist\inaturalist-to-mykis\" >nul
+if errorlevel 1 (
+    echo.
+    echo FEHLER beim Kopieren der Dokumentation!
+    pause
+    exit /b 1
+)
+
+REM === ZIP fuer das Release (enthaelt den Ordner inaturalist-to-mykis) ===
+echo.
+echo Erstelle ZIP...
+python -c "import shutil; shutil.make_archive('dist/inaturalist-to-mykis', 'zip', 'dist', 'inaturalist-to-mykis')"
+if errorlevel 1 (
+    echo.
+    echo FEHLER beim Erstellen der ZIP-Datei!
+    pause
+    exit /b 1
+)
+
 echo.
 echo ================================================
 echo FERTIG!
 echo ================================================
 echo.
 echo EXE: dist\inaturalist-to-mykis\inaturalist-to-mykis.exe 
+echo Doku: dist\inaturalist-to-mykis\documentation.html
+echo ZIP: dist\inaturalist-to-mykis.zip
 dir "dist\inaturalist-to-mykis\inaturalist-to-mykis.exe" | find "inaturalist"
 echo.
 echo WICHTIG: src/ ist automatisch als Package eingebunden!

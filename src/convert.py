@@ -170,6 +170,22 @@ def copy_numeric_column(df: pd.DataFrame, column: str) -> pd.Series:
     return pd.to_numeric(df[actual], errors="coerce")
 
 
+def private_coordinates(df: pd.DataFrame) -> tuple[pd.Series, pd.Series, pd.Series]:
+    """
+    Liest die privaten Originalkoordinaten verdeckter Beobachtungen.
+
+    iNaturalist liefert sie nur mit, wenn man sie sehen darf (z. B. eigene
+    Beobachtungen oder Freigabe durch den Beobachter).
+
+    Returns:
+        (Breite, Länge, vorhanden) – ``vorhanden`` ist nur True, wenn beide
+        Werte gültig sind.
+    """
+    latitude = copy_numeric_column(df, "private_latitude")
+    longitude = copy_numeric_column(df, "private_longitude")
+    return latitude, longitude, latitude.notna() & longitude.notna()
+
+
 def build_name_lookup(name_ref_df: pd.DataFrame) -> dict[str, str]:
     """
     Erstellt Lookup-Dictionary aus Namenskonvertierungs-Datei.
@@ -539,8 +555,10 @@ def filter_by_geoprivacy(
     Sortiert Beobachtungen mit unscharfem Standort aus (geoprivacy = "obscured").
 
     Bei "obscured" verschleiert iNaturalist die Koordinaten – sie sind für die
-    MTB-Zuordnung unbrauchbar. Nur "obscured" wird entfernt; alle anderen Werte
-    (open, private, leer) bleiben erhalten.
+    MTB-Zuordnung unbrauchbar. Liegen die privaten Originalkoordinaten vor
+    (private_latitude und private_longitude), bleibt die Beobachtung erhalten;
+    map_coordinates verwendet dann diese. Alle anderen geoprivacy-Werte
+    (open, private, leer) bleiben ebenfalls erhalten.
 
     Args:
         df_in: Input DataFrame
@@ -549,7 +567,8 @@ def filter_by_geoprivacy(
             zusätzlich jede einzelne übersprungene Zeile
 
     Returns:
-        Gefilterter DataFrame (ohne obscured-Zeilen)
+        Gefilterter DataFrame (ohne obscured-Zeilen, deren
+        Originalkoordinaten fehlen)
     """
     geoprivacy_column = "geoprivacy"
     log = make_logger(log_func)
@@ -567,19 +586,30 @@ def filter_by_geoprivacy(
 
     series = df_in[geoprivacy_col].fillna("").astype(str).str.strip().str.lower()
     is_obscured = series == "obscured"
-    removed_count = int(is_obscured.sum())
+    _, _, has_private_pair = private_coordinates(df_in)
+    is_removed = is_obscured & ~has_private_pair
+    removed_count = int(is_removed.sum())
     kept_count = len(df_in) - removed_count
+    kept_private_count = int((is_obscured & has_private_pair).sum())
 
-    df_filtered = df_in[~is_obscured].copy()
+    df_filtered = df_in[~is_removed].copy()
 
     summary("")
     summary(f"📊 Standort-Filter (geoprivacy): Von {len(df_in)} Beobachtungen:")
     summary(f"   ✅ {kept_count} werden verarbeitet")
-    summary(f"   ⏭️  {removed_count} mit unscharfem Standort (obscured) → übersprungen")
+    if kept_private_count:
+        summary(
+            f"      davon {kept_private_count} verdeckt (obscured), aber mit "
+            f"privaten Originalkoordinaten"
+        )
+    summary(
+        f"   ⏭️  {removed_count} verdeckt (obscured) ohne private "
+        f"Originalkoordinaten → übersprungen"
+    )
 
     # Jede übersprungene Zeile einzeln – nur in die Log-Datei, nicht ins GUI.
     id_col = resolve_column(df_in, "id")
-    for idx in df_in.index[is_obscured]:
+    for idx in df_in.index[is_removed]:
         obs_id = None
         if id_col is not None:
             obs_id = df_in.at[idx, id_col]
@@ -1296,9 +1326,7 @@ def map_coordinates(
     """
     public_latitude = copy_numeric_column(df_in, "latitude")
     public_longitude = copy_numeric_column(df_in, "longitude")
-    private_latitude = copy_numeric_column(df_in, "private_latitude")
-    private_longitude = copy_numeric_column(df_in, "private_longitude")
-    has_private_pair = private_latitude.notna() & private_longitude.notna()
+    private_latitude, private_longitude, has_private_pair = private_coordinates(df_in)
 
     latitude = private_latitude.where(has_private_pair, public_latitude)
     longitude = private_longitude.where(has_private_pair, public_longitude)
@@ -1472,7 +1500,8 @@ def map_inat_to_mykis(
         mtb_reference_path: optionale Fundort-Referenzdatei (MTB-Abgleich)
         name_ref_path: optionale Namenszuordnungs-Liste (user_login → mykis-name)
         use_login_as_erfasser: user_login unverändert als Erfasser übernehmen
-        filter_obscured: Beobachtungen mit geoprivacy = "obscured" aussortieren
+        filter_obscured: Beobachtungen mit geoprivacy = "obscured" aussortieren,
+            sofern keine privaten Originalkoordinaten vorliegen
         ort_from_gemeinde: BASIS_ort aus den Koordinaten über die amtlichen
             Gemeindegrenzen (VG250) bestimmen statt aus place_guess
         log_func: Logging ins GUI-Protokoll (Fallback: print)
@@ -1490,7 +1519,8 @@ def map_inat_to_mykis(
     # 1. Nur bereits erfasste (Ja) Zeilen aussortieren; Details in die Log-Datei
     df_in = filter_by_erfassung(df_in, log, log_file_func)
 
-    # 1b. Optional: unscharfe Standorte (geoprivacy = "obscured") aussortieren
+    # 1b. Optional: unscharfe Standorte (geoprivacy = "obscured") ohne private
+    #     Originalkoordinaten aussortieren
     if filter_obscured:
         df_in = filter_by_geoprivacy(df_in, log, log_file_func)
 

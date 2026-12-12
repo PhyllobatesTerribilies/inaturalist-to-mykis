@@ -1,7 +1,69 @@
 # Dokumentation – inaturalist-to-mykis
 
-**Version:** 0.14.0  
-**Datum:** 2026-07-15
+**Version:** 0.16.0  
+**Datum:** 2026-11-30
+
+---
+
+## Das Wichtigste auf einen Blick
+
+Das Programm geht jeden Fund aus dem iNaturalist-Export einzeln durch und beantwortet dabei zwei Fragen: Wird der Fund übernommen? Und welcher Ort wird eingetragen?
+
+Überall steht dabei, welche Spalte der iNaturalist-Datei gemeint ist, z. B. `geoprivacy` oder `place_guess`. So lässt sich bei jedem Fund nachsehen, was dort eingetragen ist.
+
+### Wird mein Fund übernommen?
+
+![Entscheidungsweg: Wird mein Fund übernommen?](ueberblick_standort.svg)
+
+**Was heißt „verdeckt“?** In der Spalte `geoprivacy` steht `obscured`. iNaturalist zeigt dann öffentlich nur einen ungefähren Punkt (`latitude`, `longitude`), der viele Kilometer vom echten Fundort entfernt sein kann. Den echten Standort (`private_latitude`, `private_longitude`) sehen nur bestimmte Personen, z. B. der Beobachter selbst.
+
+| Verdeckter Fund                  | „Versteckte Standorte aussortieren“ **aus**          | „Versteckte Standorte aussortieren“ **an** |
+| -------------------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| **mit** echten Koordinaten: `private_latitude` und `private_longitude` sind ausgefüllt | wird übernommen, Standort stimmt                     | wird übernommen, Standort stimmt           |
+| **ohne** echte Koordinaten: mindestens eine der beiden Spalten ist leer oder fehlt | wird übernommen, **Ort und MTB können falsch sein**  | wird nicht übernommen, steht im Log        |
+
+**Empfehlung:** Die Option einschalten. Dann gelangen keine Funde mit bekannt ungenauem Standort nach MykIS, und es geht keiner verloren, dessen echter Standort vorliegt.
+
+### Welcher Ort wird eingetragen?
+
+![Entscheidungsweg: Welcher Ort wird eingetragen?](ueberblick_ort.svg)
+
+Mit „Koordinaten des Fundes“ sind immer die echten gemeint (`private_latitude`, `private_longitude`), wenn beide vorhanden sind, sonst die öffentlichen (`latitude`, `longitude`). Aus ihnen bestimmt das Programm auch das Kartenfeld.
+
+Ein Kartenfeld ist rund 3 × 3 km groß. Gibt es darin mehrere Fundorte aus der Liste, gilt der nächstgelegene (Details in [Kapitel 4.4](#44-fundort-zuordnung)).
+
+### Was bewirkt welche Einstellung?
+
+| Einstellung                            | Nicht gesetzt                                       | Gesetzt                                                                                      | Felder der iNaturalist-Datei                                                                   |
+| -------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Fundort-Referenzliste**              | Es wird nicht mit vorhandenen Fundorten abgeglichen | Passende Funde bekommen Ort, Ortslage, Kreis usw. aus der Liste                              | `private_latitude`, `private_longitude`, sonst `latitude`, `longitude`                         |
+| **Namensliste**                        | Der Erfasser kommt aus iNaturalist                  | Wer in der Liste steht, bekommt den Namen aus der Liste                                      | `user_login`                                                                                   |
+| **An bestehende Mykis-Datei anhängen** | Es entsteht eine neue Datei                         | Die Funde werden unten an die gewählte Datei angehängt (vorher eine Sicherungskopie machen!) | keine                                                                                          |
+| **Erfasser = user_login**              | Erfasser ist der Klarname, z. B. „Mustermann, Max“  | Erfasser ist der iNaturalist-Login, z. B. „maxm“. Die Namensliste hat trotzdem Vorrang       | aus: `user_name` (wenn leer: `user_login`); an: `user_login`                                   |
+| **Versteckte Standorte aussortieren**  | Alle verdeckten Funde werden übernommen             | Verdeckte Funde ohne echte Koordinaten werden nicht übernommen                               | `geoprivacy`, `private_latitude`, `private_longitude`                                          |
+| **Ort = Gemeinde aus Koordinaten**     | Der Ort kommt aus dem Ortstext von iNaturalist      | Der Ort ist die Gemeinde, in der der Fundpunkt liegt                                         | aus: `place_guess`; an: `private_latitude`, `private_longitude`, sonst `latitude`, `longitude` |
+
+### Häufige Fragen
+
+Bei jeder Konvertierung entsteht eine Log-Datei im Ordner `logs` neben dem Programm. Am schnellsten findet man einen Fund darin über seine iNaturalist-Nummer (`id`). Das ist die Zahl am Ende der Internetadresse, z. B. `396627960` bei `inaturalist.org/observations/396627960`.
+
+**Mein Fund fehlt in der Ziel-Datei. Warum?**  
+Entweder ist er als bereits erfasst markiert (`field:mykis-erfassung` = Ja), oder er ist verdeckt (`geoprivacy` = obscured) und die echten Koordinaten fehlen (`private_latitude`, `private_longitude`). Der Grund steht im Log.
+
+**Ich darf den echten Standort sehen, der Fund wird aber trotzdem aussortiert. Warum?**  
+Entscheidend ist, was in der Export-Datei steht. Dort müssen beim Fund die Spalten `private_latitude` **und** `private_longitude` ausgefüllt sein. Fehlen die Spalten, beim Export unter „Geo“ auf „Alle“ klicken ([Kapitel 6.1](#61-vorbereitung-in-inaturalist-expot)). Sind die Spalten da, aber leer, hat iNaturalist die Koordinaten nicht mitgeliefert. Das hängt auch davon ab, ob nach Benutzer oder nach Projekt exportiert wurde. Der Hinweis dazu steht auf der Export-Seite unter „Geo“.
+
+**Warum steht ein anderer Ort da als bei iNaturalist?**  
+Bei iNaturalist steht der Ort in `place_guess`. Der eingetragene Ort kommt dann aus der Fundort-Referenzliste oder aus der Option „Ort = Gemeinde aus Koordinaten“. Im Log stehen der alte und der neue Ort.
+
+**Warum steht eine Postleitzahl vor dem Ort?**  
+Sie stand schon im Ortstext von iNaturalist (`place_guess`) oder in der Fundort-Referenzliste. Das Programm übernimmt beides unverändert.
+
+**Warum fehlen die Koordinaten in der Ziel-Datei?**  
+Der Fund wurde einem Fundort aus der Referenzliste zugeordnet und wird dann über dessen MTB verortet. Die ursprünglichen Koordinaten stehen in der Datei `…_changes.csv` im Ordner `logs`.
+
+**Warum fehlt das MTB?**  
+Der Fund liegt außerhalb Deutschlands, oder die Export-Datei enthält keine Koordinaten (`latitude` und `longitude` sind leer, ebenso `private_latitude` und `private_longitude`).
 
 ---
 
@@ -13,7 +75,7 @@ Funktionen:
 
 - Konvertierung der Daten
 - Erfassung Filter (field:mykis-erfassung)
-- Standort Filter (geoprivacy = obscured)
+- Standort Filter (geoprivacy = obscured, ohne private Koordinaten)
 - Koordinaten umwandlung in MTB 16tel
 - Namenszuordnung
 - Fundort Zuordnung
@@ -360,6 +422,15 @@ Wenn das Feld "field:mykis-erfassung" in der Datei vorhanden ist,  wird jede Zei
 | ja     |
 |        |
 
+**Option „Versteckte Standorte aussortieren“**
+
+Bei verdeckten Beobachtungen (`geoprivacy` = obscured) verschleiert iNaturalist die öffentlichen Koordinaten. Ist die Option aktiviert, gilt:
+
+| Private Koordinaten (`private_latitude` und `private_longitude`) | Ergebnis                                                                                           |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| beide vorhanden                                                  | Beobachtung bleibt erhalten, die privaten Koordinaten werden für Fundort und MTB verwendet          |
+| nicht oder nur teilweise vorhanden                               | Beobachtung wird aussortiert und in der Log-Datei vermerkt (siehe Kapitel 5)                       |
+
 ### 4.4 Fundort Zuordnung
 
 Die Fundort-Zuordnung ist nur aktiv, wenn eine Fundort-Referenzliste ausgewählt ist. Diese Liste braucht die Spalten `mtb`, `ostwert2` und `nordwert2`.
@@ -500,7 +571,7 @@ Die meisten Einzelzeilen beginnen mit dem Schritt und dem Datensatz-Index `[idx]
 | `Fundort-Zuordnung:[25] --> Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (...)` | Der Quadrant ist in der Referenzliste, aber keiner der Einträge dort hat Koordinaten (siehe 4.4). |
 | `Warnung: 2 Referenz-Einträge ohne Quadrant werden keinem Fund zugeordnet (z.B. 1626)`                      | Referenzeinträge mit MTB ohne Komma/Quadrant werden ignoriert (siehe 4.4).                        |
 | `Erfassungs-Filter (bereits erfasst) [25]: 288123 / Amanita muscaria`                                       | Aussortiert, weil `field:mykis-erfassung` = Ja/Yes ist.                                           |
-| `Standort-Filter (obscured) [7]: 4711 / Boletus edulis`                                                     | Aussortiert, weil `geoprivacy` = obscured ist (nur wenn die Option aktiv ist).                    |
+| `Standort-Filter (obscured) [Zeile 9, iNat ID: 4711]: Boletus edulis`                                       | Aussortiert, weil `geoprivacy` = obscured ist und keine privaten Koordinaten vorliegen (nur wenn die Option aktiv ist, siehe 4.3). |
 | `Gemeinde-Zuordnung [iNat ID: 4711] 'Cottbus' → 'Jänschwalde'`                                              | Der Ort wurde über die Gemeindegrenzen ersetzt (nur wenn die Option aktiv ist, siehe 4.2).        |
 | `Wirt-Konvertierung [3]: 'coleoptera' → 'KÄFER'`                                                            | Der Wirt-Wert wurde übersetzt bzw. um „ sp." ergänzt.                                             |
 | `Namenskonvertierung:[3] user_login 'maxm': 'M, Max' → 'Mustermann, Max'`                                   | Der Erfasser wurde über die Namensliste ersetzt.                                                  |
@@ -576,6 +647,13 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 ---
 
 ## 8 Versions-Historie
+
+### Unveröffentlicht
+
+- Option „Versteckte Standorte aussortieren“: Verdeckte Beobachtungen (geoprivacy = obscured) bleiben erhalten, wenn die privaten Koordinaten vorhanden sind. Aussortiert werden nur noch verdeckte Beobachtungen ohne private Koordinaten (siehe 4.3)
+- Doku: neuer Überblick „Das Wichtigste auf einen Blick“ mit Entscheidungswegen und häufigen Fragen
+- Doku: Die HTML-Datei wird beim Bauen der EXE automatisch erzeugt und liegt neben dem Programm
+- Build: Das ZIP `inaturalist-to-mykis.zip` wird automatisch erstellt
 
 ### v0.16.0 (2026-11-30)
 

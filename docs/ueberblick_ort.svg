@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 672" width="960" height="672" role="img" aria-labelledby="t d" font-family="'Segoe UI', Arial, sans-serif" font-size="17" fill="#1f2933">
+<title id="t">Welcher Ort wird eingetragen?</title>
+<desc id="d">Entscheidungsweg: Treffer in der Fundort-Referenzliste, Option Ort = Gemeinde, Punkt in einer deutschen Gemeinde.</desc>
+<defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52606d"/></marker></defs>
+<rect width="960" height="672" rx="12" fill="#ffffff"/>
+<rect x="40" y="24" width="430" height="48" rx="24" fill="#e8eef5" stroke="#52606d" stroke-width="2"/><text x="255.0" y="54" text-anchor="middle">Der Fund wird übernommen</text>
+<line x1="255.0" y1="72" x2="255.0" y2="113" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/>
+<rect x="40" y="116" width="430" height="100" rx="10" fill="#ffffff" stroke="#52606d" stroke-width="2"/><text x="255.0" y="160" text-anchor="middle">Gibt es in der Fundort-Referenzliste</text><text x="255.0" y="184" text-anchor="middle">einen Fundort im selben Kartenfeld?</text>
+<line x1="470" y1="166.0" x2="587" y2="166.0" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="528.5" y="157.0" text-anchor="middle" font-weight="600">Ja</text>
+<rect x="590" y="116" width="330" height="100" rx="10" fill="#e3f4e8" stroke="#2f855a" stroke-width="2"/><text x="755.0" y="172" text-anchor="middle" font-weight="600">Ort aus der Referenzliste</text>
+<line x1="255.0" y1="216" x2="255.0" y2="257" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="269.0" y="241.5" font-weight="600">Nein, oder keine Liste gewählt</text>
+<rect x="40" y="260" width="430" height="100" rx="10" fill="#ffffff" stroke="#52606d" stroke-width="2"/><text x="255.0" y="304" text-anchor="middle">Ist „Ort = Gemeinde aus</text><text x="255.0" y="328" text-anchor="middle">Koordinaten“ angehakt?</text>
+<line x1="470" y1="310.0" x2="587" y2="310.0" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="528.5" y="301.0" text-anchor="middle" font-weight="600">Nein</text>
+<rect x="590" y="260" width="330" height="100" rx="10" fill="#e3f4e8" stroke="#2f855a" stroke-width="2"/><text x="755.0" y="304" text-anchor="middle" font-weight="600">Ort aus iNaturalist</text><text x="755.0" y="328" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#1a4f8b">place_guess</text>
+<line x1="255.0" y1="360" x2="255.0" y2="401" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="269.0" y="385.5" font-weight="600">Ja</text>
+<rect x="40" y="404" width="430" height="100" rx="10" fill="#ffffff" stroke="#52606d" stroke-width="2"/><text x="255.0" y="448" text-anchor="middle">Liegt der Fundpunkt in einer</text><text x="255.0" y="472" text-anchor="middle">deutschen Gemeinde?</text>
+<line x1="470" y1="454.0" x2="587" y2="454.0" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="528.5" y="445.0" text-anchor="middle" font-weight="600">Nein</text>
+<rect x="590" y="404" width="330" height="100" rx="10" fill="#e3f4e8" stroke="#2f855a" stroke-width="2"/><text x="755.0" y="448" text-anchor="middle" font-weight="600">Ort aus iNaturalist</text><text x="755.0" y="472" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#1a4f8b">place_guess</text>
+<line x1="255.0" y1="504" x2="255.0" y2="545" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="269.0" y="529.5" font-weight="600">Ja</text>
+<rect x="40" y="548" width="430" height="100" rx="10" fill="#e3f4e8" stroke="#2f855a" stroke-width="2"/><text x="255.0" y="592" text-anchor="middle" font-weight="600">Name der Gemeinde</text><text x="255.0" y="616" text-anchor="middle">aus den Koordinaten des Fundes</text>
+</svg>
