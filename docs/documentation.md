@@ -458,6 +458,19 @@ Gibt es **mehrere** Referenz-Einträge im 16tel-Quadranten, aber **keiner davon 
 
 Das bedeutet: Für diese Beobachtung (Index 25) konnte im Quadranten `3647,24` kein Referenz-Fundort ausgewählt werden – es wird nichts übertragen.
 
+**iNaturalist-Einträge in der Referenzliste:** Einträge mit der Ortslage „iNaturalist“ stammen aus früheren Importen. Ihr Ort ist ungeprüft und oft keine Gemeinde (z. B. „Schleswig-Holstein“ oder „Rieseby Krieseby“). Beim Abgleich würde er auf neue Funde im selben 16tel-Quadranten übertragen, auch bei aktiver Option „Ort = Gemeinde aus Koordinaten“.
+
+Enthält die Liste solche Einträge, fragt das Programm vor der Konvertierung nach:
+
+| Antwort | Ergebnis                                                                                                         |
+| ------- | ---------------------------------------------------------------------------------------------------------------- |
+| Nein    | Abbruch, die Ziel-Datei bleibt unverändert. Die Einträge können jetzt in der Referenzliste korrigiert oder gelöscht werden. |
+| Ja      | Die Konvertierung läuft weiter, die Einträge werden wie alle anderen verwendet und in der Log-Datei vermerkt.      |
+
+In beiden Fällen entsteht im Ordner `logs` die Datei `…_fundortliste_inaturalist.csv`. Sie enthält alle betroffenen Einträge mit ihrer Excel-Zeile in der Referenzliste, Ort, MTB und Koordinaten. Die Spalte `Vorschlag_BASIS_ort` nennt die amtliche Gemeinde an diesen Koordinaten.
+
+> ⚠️ Der Vorschlag ist nur so genau wie die Koordinaten. Stammt ein Eintrag von einer verdeckten Beobachtung, kann die vorgeschlagene Gemeinde falsch sein. Ein Hinweis darauf ist ein Ort wie „Schleswig-Holstein“.
+
 Folgende Daten werden übertragen:
 
 - BASIS_ort
@@ -608,6 +621,7 @@ Zusätzlich zur `.log`-Datei erzeugt das Programm – je nach gewählten Listen 
 | Datei                | Wird erstellt             | Inhalt                                                                                                                                                                                                 |
 | -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `…_changes.csv`      | mit Fundort-Referenzliste | Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (`ostwert2_original`/`nordwert2_original`) und allen Feldänderungen (`MTB_alt`/`MTB_neu` und je Ortsfeld ein `_alt`/`_neu`-Paar). |
+| `…_fundortliste_inaturalist.csv` | mit Fundort-Referenzliste, die Einträge mit der Ortslage „iNaturalist“ enthält | Alle diese Einträge mit Excel-Zeile, Ort, Vorschlag für den Ort, MTB und Koordinaten zum Überarbeiten der Referenzliste (siehe 4.4). |
 | `…_namen.csv`        | mit Namensliste           | Eine Zeile je ersetztem Erfasser: `id`, `user_id`, `user_login`, `user_name`, `erfasser_alt`, `erfasser_neu`.                                                                                          |
 | `…_namen_unique.csv` | mit Namensliste           | Wie oben, aber jeder Name nur **einmal**, mit Spalte `anzahl` (wie oft er vorkam).                                                                                                                     |
 
@@ -670,6 +684,8 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 
 ### Unveröffentlicht
 
+- Enthält die Fundort-Referenzliste Einträge mit der Ortslage „iNaturalist“ aus früheren Importen, warnt das Programm vor der Konvertierung, schreibt sie in eine Liste (`…_fundortliste_inaturalist.csv`) und fragt, ob es fortfahren soll (siehe 4.4)
+- Das Protokoll-Fenster ist größer und nennt am Ende alle gespeicherten Log-Dateien
 - Bugfix: Die Option „An bestehende Mykis-Datei anhängen“ wird jetzt zusammen mit der Ziel-Datei gemerkt. Bisher war sie nach einem Neustart aus, und die gemerkte Datei wurde ohne Rückfrage überschrieben
 - Vor dem Überschreiben einer vorhandenen Ziel-Datei fragt das Programm nach
 - Bugfix: Bleibt nach dem Filtern keine Beobachtung übrig, wird die Ziel-Datei nicht mehr durch eine leere Datei ersetzt

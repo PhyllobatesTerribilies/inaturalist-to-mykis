@@ -50,16 +50,19 @@ class FakeApp:
 
     def __init__(self, logs: Path) -> None:
         self.logs = logs
+        self.messages: list[str] = []
         self.started: list[tuple[Any, ...]] = []
 
     def log(self, msg: str) -> None:
-        pass
+        self.messages.append(msg)
 
     def _run_on_main(self, func: Any) -> Any:
         return func()
 
     def _logs_dir(self) -> Path:
         return self.logs
+
+    _confirm_inat_references = gui.App._confirm_inat_references
 
     def _convert_worker(self, *args: Any) -> None:
         self.started.append(args)
@@ -81,8 +84,12 @@ def _export(tmp_path: Path, rows: int = 1, **columns: Any) -> Path:
     return path
 
 
-def _convert(tmp_path: Path, inp: Path, out: Path, append: bool = False, **kw) -> None:
-    gui.App._convert_worker(FakeApp(tmp_path), inp, out, append, **kw)  # type: ignore
+def _convert(
+    tmp_path: Path, inp: Path, out: Path, append: bool = False, **kw
+) -> list[str]:
+    app = FakeApp(tmp_path)
+    gui.App._convert_worker(app, inp, out, append, **kw)  # type: ignore
+    return app.messages
 
 
 # ==============================================================================
@@ -246,3 +253,77 @@ def test_referenz_mit_zahl_als_ortslage(tmp_path, box):
     assert box.calls == [("showinfo", "Fertig")]
     row = pd.read_excel(out, dtype=str).iloc[0]
     assert (row["BASIS_ort"], row["BASIS_ortslage"]) == ("Zeuthen", "113")
+
+
+# ==============================================================================
+# Warnung bei iNaturalist-Einträgen in der Referenzliste
+# ==============================================================================
+
+INAT_DIALOG = ("askyesno", "iNaturalist-Einträge in der Fundortliste")
+
+
+def _referenz(tmp_path: Path, ortslage: str) -> Path:
+    ref = tmp_path / "ref.xlsx"
+    pd.DataFrame(
+        {
+            "mtb": [3647.23, 1000.11],
+            "ostwert2": [13.6, 13.6],
+            "nordwert2": [52.3, 52.3],
+            "BASIS_ort": ["Brandenburg", "X"],
+            "BASIS_ortslage": [ortslage, None],
+        }
+    ).to_excel(ref, index=False)
+    return ref
+
+
+def test_inat_eintraege_nein_bricht_ab(tmp_path, box):
+    out = tmp_path / "ziel.xls"
+    out.write_bytes(b"Bestand")
+    box.answer = False
+    messages = _convert(
+        tmp_path, _export(tmp_path), out, ref=_referenz(tmp_path, " inaturalist ")
+    )
+    assert box.calls == [INAT_DIALOG]
+    assert out.read_bytes() == b"Bestand"
+    # Die Liste für die Überarbeitung entsteht auch bei Abbruch
+    (liste,) = tmp_path.glob("*_fundortliste_inaturalist.csv")
+    rows = pd.read_csv(liste, sep=";", dtype=str)
+    assert rows[
+        ["Zeile", "BASIS_ort", "Vorschlag_BASIS_ort", "MTB"]
+    ].values.tolist() == [["2", "Brandenburg", "Königs Wusterhausen", "3647,23"]]
+    assert any(liste.name in m for m in messages)
+
+
+def test_inat_eintraege_ja_konvertiert_und_steht_im_log(tmp_path, box):
+    out = tmp_path / "ziel.xlsx"
+    _convert(tmp_path, _export(tmp_path), out, ref=_referenz(tmp_path, "iNaturalist"))
+    assert box.calls == [INAT_DIALOG, ("showinfo", "Fertig")]
+    assert pd.read_excel(out, dtype=str).iloc[0]["BASIS_ort"] == "Brandenburg"
+    (log,) = tmp_path.glob("*.log")
+    assert "1 iNaturalist-Einträge" in log.read_text(encoding="utf-8")
+
+
+def test_saubere_referenzliste_fragt_nicht(tmp_path, box):
+    out = tmp_path / "ziel.xlsx"
+    _convert(tmp_path, _export(tmp_path), out, ref=_referenz(tmp_path, "Seeufer"))
+    assert box.calls == [("showinfo", "Fertig")]
+    assert not list(tmp_path.glob("*_fundortliste_inaturalist.csv"))
+
+
+def test_protokoll_nennt_alle_gespeicherten_log_dateien(tmp_path, box):
+    names = tmp_path / "namen.csv"
+    login = pd.read_csv(EXPORT, dtype=str).at[0, "user_login"]
+    pd.DataFrame({"user_login": [login], "mykis-name": ["Muster, Max"]}).to_csv(
+        names, sep=";", index=False
+    )
+    messages = _convert(
+        tmp_path,
+        _export(tmp_path),
+        tmp_path / "ziel.xlsx",
+        ref=_referenz(tmp_path, "iNaturalist"),
+        name_ref=names,
+    )
+    text = "\n".join(messages)
+    created = list(tmp_path.glob("inat_to_mykis_*"))
+    assert len(created) == 5
+    assert all(text.count(f": {path.name}") == 1 for path in created)

@@ -30,6 +30,7 @@ from src.convert import (
     NAME_CHANGE_LOG_COLUMNS,
     NAME_UNIQUE_LOG_COLUMNS,
     dedupe_name_changes,
+    find_inat_reference_entries,
     map_inat_to_mykis,
 )
 from src.io_validate import (
@@ -87,7 +88,11 @@ class App(tk.Tk):
 
         # Fenster-Konfiguration
         self.title(f"{__app_name__} v{__version__}")
-        self.geometry("840x800")
+        # Möglichst hoch (Platz fürs Protokoll), aber mit Titel- und Taskleiste
+        # nie höher als der Bildschirm
+        height = max(700, min(960, self.winfo_screenheight() - 80))
+        left = max(0, (self.winfo_screenwidth() - 900) // 2)
+        self.geometry(f"900x{height}+{left}+0")
         self.minsize(800, 700)
         self._set_window_icon()
 
@@ -183,9 +188,14 @@ class App(tk.Tk):
             (Eingabefeld, Auswahl-Button) – für Aufrufer, die sie später ändern.
         """
         # Ohne gemeinsamen Rahmen: der würde die Hintergrund-Pilze verdecken.
-        ttk.Label(parent, text=label, style="Field.TLabel").pack(
-            anchor="w", padx=16, pady=(6, 0)
-        )
+        # Hinweis steht neben dem Label, das spart Höhe für das Protokoll.
+        head = ttk.Frame(parent)
+        head.pack(anchor="w", padx=16, pady=(6, 0))
+        ttk.Label(head, text=label, style="Field.TLabel").pack(side="left")
+        if hint:
+            ttk.Label(head, text=hint, style="Hint.TLabel").pack(
+                side="left", padx=(10, 0)
+            )
 
         row = ttk.Frame(parent)
         row.pack(fill="x", padx=16, pady=(2, 0))
@@ -196,11 +206,6 @@ class App(tk.Tk):
         if with_clear:
             ttk.Button(row, text="✕", width=3, command=lambda: var.set("")).pack(
                 side="left", padx=(4, 0)
-            )
-
-        if hint:
-            ttk.Label(parent, text=hint, style="Hint.TLabel").pack(
-                anchor="w", padx=16, pady=(2, 0)
             )
         return entry, button
 
@@ -228,7 +233,7 @@ class App(tk.Tk):
             button_text=self._output_button_text(),
             hint=".xls wird für Mykis/Access empfohlen – auch .xlsx oder .csv möglich.",
         )
-        ref_entry, _ = self._add_file_row(
+        self._add_file_row(
             outer,
             "Fundort-Referenzliste  (optional)",
             self.var_ref,
@@ -236,7 +241,7 @@ class App(tk.Tk):
             hint="Für die MTB-Zuordnung und die Übernahme von Ortsfeldern (Ort, Kreis …).",
             with_clear=True,
         )
-        name_ref_entry, _ = self._add_file_row(
+        self._add_file_row(
             outer,
             "Namensliste  (optional)",
             self.var_name_ref,
@@ -262,7 +267,7 @@ class App(tk.Tk):
             outer,
             text="Erfasser = user_login  (statt Klarname aus user_name)",
             variable=self.var_use_login_as_erfasser,
-        ).pack(anchor="w", padx=16, pady=(8, 0))
+        ).pack(anchor="w", padx=16, pady=(4, 0))
         ttk.Label(
             outer,
             text="Einträge aus der Namensliste haben trotzdem Vorrang.",
@@ -272,7 +277,7 @@ class App(tk.Tk):
             outer,
             text="Versteckte Standorte aussortieren  (geoprivacy = obscured)",
             variable=self.var_filter_obscured,
-        ).pack(anchor="w", padx=16, pady=(8, 0))
+        ).pack(anchor="w", padx=16, pady=(4, 0))
         ttk.Label(
             outer,
             text="Nur ohne private Originalkoordinaten; sind diese vorhanden, "
@@ -283,7 +288,7 @@ class App(tk.Tk):
             outer,
             text="Ort = Gemeinde aus Koordinaten  (amtliche Gemeindegrenzen)",
             variable=self.var_ort_from_gemeinde,
-        ).pack(anchor="w", padx=16, pady=(8, 0))
+        ).pack(anchor="w", padx=16, pady=(4, 0))
         ttk.Label(
             outer,
             text="Statt place_guess: Gemeinde, in der der Fundpunkt liegt "
@@ -293,7 +298,7 @@ class App(tk.Tk):
 
         # --- Aktionen ---
         actions = ttk.Frame(outer)
-        actions.pack(anchor="e", padx=16, pady=(18, 4))
+        actions.pack(anchor="e", padx=16, pady=(8, 0))
         ttk.Button(actions, text="Beenden", command=self.destroy).pack(side="right")
         ttk.Button(
             actions,
@@ -330,14 +335,10 @@ class App(tk.Tk):
         self._add_background_mushrooms(
             outer,
             [
-                ("becherlinge", line_files, 0.40, 0, "s"),
                 ("gruppe", line_files, 1.0, 0, "se"),
                 ("pfifferlinge", self.output_entry, 0.80, 0, "s"),
-                ("morchel", ref_entry, 0.70, 0, "s"),
-                ("boviste", name_ref_entry, 0.93, 0, "s"),
-                ("helmlinge", line_options, 0.56, 0, "s"),
-                ("fliegenpilz", line_options, 0.62, 10, "n"),
-                ("parasol", line_options, 1.0, 8, "ne"),
+                ("helmlinge", line_options, 0.62, 18, "n"),
+                ("parasol", line_options, 1.0, 2, "ne"),
                 ("schopftintling", line_log, 0.21, 0, "s"),
                 ("steinpilze", line_log, 0.53, 0, "s"),
             ],
@@ -372,10 +373,10 @@ class App(tk.Tk):
     def _section_title(self, parent: tk.Misc, text: str) -> ttk.Separator:
         """Abschnittstitel mit dünner Trennlinie darunter (wird zurückgegeben)."""
         ttk.Label(parent, text=text, style="Section.TLabel").pack(
-            anchor="w", padx=16, pady=(16, 3)
+            anchor="w", padx=16, pady=(10, 2)
         )
         line = ttk.Separator(parent)
-        line.pack(fill="x", padx=16, pady=(0, 6))
+        line.pack(fill="x", padx=16, pady=(0, 4))
         return line
 
     # -------------------------------------------------------------------------
@@ -685,6 +686,45 @@ class App(tk.Tk):
             daemon=True,
         ).start()
 
+    def _confirm_inat_references(
+        self, ref: Path, entries: pd.DataFrame, list_path: Path
+    ) -> bool:
+        """
+        Warnt vor iNaturalist-Einträgen in der Fundort-Referenzliste.
+
+        Alle Einträge stehen in der CSV ``list_path``, der Dialog zeigt Beispiele.
+
+        Returns:
+            True, wenn trotzdem konvertiert werden soll.
+        """
+        self.log(
+            f"  ⚠️  {len(entries)} iNaturalist-Einträge in {ref.name} "
+            f"(BASIS_ortslage = „iNaturalist“)"
+        )
+
+        examples = "\n".join(
+            f"Zeile {row.Zeile}: {row.BASIS_ort} (MTB {row.MTB})"
+            for row in entries.head(5).itertuples()
+        )
+        if len(entries) > 5:
+            examples += f"\n… und {len(entries) - 5} weitere"
+        return bool(
+            self._run_on_main(
+                lambda: messagebox.askyesno(
+                    "iNaturalist-Einträge in der Fundortliste",
+                    f"Die Fundort-Referenzliste enthält {len(entries)} Einträge "
+                    f"mit der Ortslage „iNaturalist“:\n\n"
+                    f"{examples}\n\n"
+                    f"Alle betroffenen Einträge stehen in dieser Datei:\n{list_path}\n\n"
+                    f"Empfohlen: „Nein“ wählen und diese Einträge in {ref.name} "
+                    f"zuerst korrigieren oder löschen.\n\n"
+                    f"Trotzdem mit der Konvertierung fortfahren?",
+                    icon="warning",
+                    default="no",
+                )
+            )
+        )
+
     def _convert_worker(
         self,
         inp: Path,
@@ -710,9 +750,19 @@ class App(tk.Tk):
                 private Originalkoordinaten aussortiert
             ort_from_gemeinde: Wenn True, wird BASIS_ort über die Gemeindegrenzen bestimmt
         """
-        log_file: TextIO | None = None
-        changes_file: TextIO | None = None
-        names_file: TextIO | None = None
+        open_files: list[TextIO] = []
+        saved_logs: list[tuple[str, Path]] = []
+
+        def finish_logs() -> None:
+            """Schließt die Log-Dateien und nennt sie einmalig im Protokoll."""
+            while open_files:
+                open_files.pop().close()
+            if saved_logs:
+                self.log(f"\n📝 Gespeicherte Log-Dateien in {self._logs_dir()}:")
+                for label, path in saved_logs:
+                    self.log(f"   - {label}: {path.name}")
+                saved_logs.clear()
+
         try:
             # -----------------------------------------------------------------
             # 1. Datei einlesen
@@ -757,16 +807,45 @@ class App(tk.Tk):
                 self.log("  ✅ Alle benötigten Spalten vorhanden.")
 
             # -----------------------------------------------------------------
+            # 2a. Fundort-Referenzliste auf alte iNaturalist-Einträge prüfen
+            # -----------------------------------------------------------------
+            timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+            inat_list: Path | None = None
+            if ref is not None and ref.is_file():
+                self.log("\n🔍 Prüfe Fundort-Referenzliste...")
+                inat_refs = find_inat_reference_entries(read_any_table(ref))
+                if inat_refs.empty:
+                    self.log("  ✅ Keine iNaturalist-Einträge gefunden.")
+                else:
+                    inat_list = (
+                        self._logs_dir()
+                        / f"inat_to_mykis_{timestamp}_fundortliste_inaturalist.csv"
+                    )
+                    inat_refs.to_csv(
+                        inat_list, sep=";", index=False, encoding="utf-8-sig"
+                    )
+                    saved_logs.append(
+                        ("iNaturalist-Einträge der Fundortliste", inat_list)
+                    )
+                    if not self._confirm_inat_references(ref, inat_refs, inat_list):
+                        self.log(
+                            "\n❌ Abgebrochen: Bitte zuerst die Fundort-Referenzliste "
+                            "überarbeiten. Die Ziel-Datei wurde nicht verändert."
+                        )
+                        finish_logs()
+                        return
+
+            # -----------------------------------------------------------------
             # 3. Konvertierung
             # -----------------------------------------------------------------
             self.log("\n🔄 Konvertiere nach Mykis-Format...")
 
-            timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
             log_path = self._logs_dir() / f"inat_to_mykis_{timestamp}.log"
             log_handle = open(log_path, "a", encoding="utf-8")
-            log_file = log_handle  # für das Schließen im finally
+            open_files.append(log_handle)
+            saved_logs.append(("Log-Datei", log_path))
 
-            # Datei bleibt für die gesamte Konvertierung offen (Schließen im finally).
+            # Datei bleibt für die gesamte Konvertierung offen (siehe finish_logs).
             def log_to_file(message: str) -> None:
                 log_handle.write(message + "\n")
                 log_handle.flush()
@@ -777,6 +856,14 @@ class App(tk.Tk):
             log_to_file(f"{'='*70}")
             log_to_file("")
 
+            if inat_list is not None:
+                log_to_file(
+                    f"Warnung: {len(inat_refs)} iNaturalist-Einträge in der "
+                    f"Fundort-Referenzliste – trotzdem fortgefahren "
+                    f"(Liste: {inat_list.name})"
+                )
+                log_to_file("")
+
             # Zweites Log: Änderungen der Fundort-Zuordnung als CSV (nur mit
             # Referenzdatei, da nur dann Zuordnungen entstehen).
             change_func: Callable[[dict[str, Any]], None] | None = None
@@ -785,12 +872,13 @@ class App(tk.Tk):
                     self._logs_dir() / f"inat_to_mykis_{timestamp}_changes.csv"
                 )
                 changes_file = open(changes_path, "w", newline="", encoding="utf-8-sig")
+                open_files.append(changes_file)
+                saved_logs.append(("Änderungen der Fundort-Zuordnung", changes_path))
                 changes_writer = csv.DictWriter(
                     changes_file, fieldnames=CHANGE_LOG_COLUMNS, delimiter=";"
                 )
                 changes_writer.writeheader()
                 change_func = changes_writer.writerow
-                self.log(f"📝 Änderungs-CSV: {changes_path.name}")
 
             # Drittes Log: ersetzte Erfasser-Namen als CSV (nur mit
             # Namenszuordnungs-Liste). Records werden zusätzlich gesammelt, um
@@ -800,6 +888,8 @@ class App(tk.Tk):
             if name_ref is not None:
                 names_path = self._logs_dir() / f"inat_to_mykis_{timestamp}_namen.csv"
                 names_file = open(names_path, "w", newline="", encoding="utf-8-sig")
+                open_files.append(names_file)
+                saved_logs.append(("Ersetzte Namen", names_path))
                 names_writer = csv.DictWriter(
                     names_file, fieldnames=NAME_CHANGE_LOG_COLUMNS, delimiter=";"
                 )
@@ -808,8 +898,6 @@ class App(tk.Tk):
                 def name_change_func(rec: dict[str, Any]) -> None:
                     names_writer.writerow(rec)
                     name_records.append(rec)
-
-                self.log(f"📝 Namen-CSV: {names_path.name}")
 
             template = self.cfg.resolve_template_path()
             out_df = map_inat_to_mykis(
@@ -834,6 +922,7 @@ class App(tk.Tk):
                     f"\n❌ Keine Beobachtungen zu konvertieren – "
                     f"{out.name} wurde nicht geschrieben."
                 )
+                finish_logs()
                 self._run_on_main(
                     lambda: messagebox.showwarning(
                         "Nichts zu konvertieren",
@@ -858,8 +947,8 @@ class App(tk.Tk):
                     )
                     unique_writer.writeheader()
                     unique_writer.writerows(unique_rows)
-                self.log(
-                    f"📝 Eindeutige Namen: {unique_path.name} ({len(unique_rows)})"
+                saved_logs.append(
+                    (f"Eindeutige Namen ({len(unique_rows)})", unique_path)
                 )
 
             # -----------------------------------------------------------------
@@ -956,6 +1045,7 @@ class App(tk.Tk):
 
             msg = "\n".join(summary)
             self.log(msg)
+            finish_logs()
 
             self._run_on_main(
                 lambda: messagebox.showinfo(
@@ -972,6 +1062,7 @@ class App(tk.Tk):
             # -----------------------------------------------------------------
             tb = traceback.format_exc()
             self.log(f"\n❌ FEHLER:\n{tb}")
+            finish_logs()
 
             self._run_on_main(
                 lambda: messagebox.showerror(
@@ -982,9 +1073,4 @@ class App(tk.Tk):
             )
 
         finally:
-            if log_file is not None:
-                log_file.close()
-            if changes_file is not None:
-                changes_file.close()
-            if names_file is not None:
-                names_file.close()
+            finish_logs()

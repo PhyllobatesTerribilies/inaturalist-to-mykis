@@ -670,6 +670,22 @@ NAME_CHANGE_LOG_COLUMNS = [
     "erfasser_neu",
 ]
 
+# Spaltenkopf der Liste mit iNaturalist-Einträgen aus der Referenzliste
+# ("Zeile" = Excel-Zeile in der Referenzliste, "Vorschlag_BASIS_ort" = amtliche
+# Gemeinde an den Koordinaten des Eintrags)
+INAT_REFERENCE_COLUMNS = [
+    "Zeile",
+    "BASIS_ort",
+    "Vorschlag_BASIS_ort",
+    "BASIS_ortslage",
+    "MTB",
+    "ostwert2",
+    "nordwert2",
+    "name_kreis",
+    "name_provinz",
+    "name_staat",
+]
+
 # Spaltenkopf der zweiten, deduplizierten Namens-CSV (eine Zeile pro user_login)
 NAME_UNIQUE_LOG_COLUMNS = [
     "user_id",
@@ -1125,6 +1141,38 @@ def load_mtb_reference(
     return mtb_ref_df
 
 
+def find_inat_reference_entries(mtb_ref_df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Findet Referenz-Einträge, die aus einem früheren iNaturalist-Import stammen.
+
+    Erkennbar an der Ortslage "iNaturalist", die map_locations jedem Fund ohne
+    Referenztreffer gibt. Ihr Ort ist ungeprüft (z.B. "Schleswig-Holstein") und
+    würde beim Abgleich auf neue Funde übertragen.
+
+    Returns:
+        Je Eintrag eine Zeile (Schema: INAT_REFERENCE_COLUMNS), Zahlen mit
+        deutschem Komma. Leer, wenn keine gefunden wurden. Der Vorschlag bleibt
+        leer, wenn der Eintrag keine Koordinaten hat oder in keiner Gemeinde liegt.
+    """
+    lage_col = resolve_column(mtb_ref_df, "BASIS_ortslage")
+    if lage_col is None:
+        return pd.DataFrame(columns=INAT_REFERENCE_COLUMNS)
+    lage = mtb_ref_df[lage_col].astype("string").str.strip().str.lower()
+    hits = mtb_ref_df[(lage == "inaturalist").fillna(False)]
+    if hits.empty:
+        return pd.DataFrame(columns=INAT_REFERENCE_COLUMNS)
+    result = pd.DataFrame({"Zeile": hits.index + 2}, index=hits.index)
+    for column in INAT_REFERENCE_COLUMNS[1:]:
+        result[column] = copy_column(hits, column)
+    for column in ("MTB", "ostwert2", "nordwert2"):
+        result[column] = result[column].str.replace(".", ",", regex=False)
+    gemeinde = find_gemeinden(
+        copy_numeric_column(hits, "ostwert2"), copy_numeric_column(hits, "nordwert2")
+    )
+    result["Vorschlag_BASIS_ort"] = gemeinde.reindex(hits.index).fillna("")
+    return result
+
+
 def map_taxonomy(df_in: pd.DataFrame, out_df: pd.DataFrame) -> None:
     """Schreibt GATTUNG und ART aus dem Taxon-Namen."""
     taxon_names = (
@@ -1287,6 +1335,27 @@ def map_locations(df_in: pd.DataFrame, out_df: pd.DataFrame) -> None:
     )
 
 
+def find_gemeinden(ost: pd.Series, nord: pd.Series) -> pd.Series:
+    """
+    Amtliche Gemeinde (BKG VG250) je WGS84-Koordinate (ost = Länge, nord = Breite).
+
+    Returns:
+        Gemeindenamen mit dem Index der Eingabe. Koordinaten, die fehlen oder in
+        keiner Gemeinde liegen (Ausland, Meer), sind nicht enthalten.
+    """
+    gemeinden = gpd.read_file(AppConfig().resolve_gemeinden_path())
+    valid = ost.notna() & nord.notna()
+    points = gpd.GeoDataFrame(
+        geometry=gpd.points_from_xy(ost[valid], nord[valid]),
+        index=ost.index[valid],
+        crs="EPSG:4326",
+    )
+    hits = gpd.sjoin(points, gemeinden[["GEN", "geometry"]], predicate="within")
+    # Punkt exakt auf einer Grenze → mehrere Treffer; der erste gilt
+    gemeinde: pd.Series = hits[~hits.index.duplicated()]["GEN"]
+    return gemeinde
+
+
 def assign_gemeinde_from_coordinates(
     df_in: pd.DataFrame,
     out_df: pd.DataFrame,
@@ -1305,21 +1374,11 @@ def assign_gemeinde_from_coordinates(
     if "BASIS_ort" not in out_df.columns:
         return
 
-    path = AppConfig().resolve_gemeinden_path()
-    log_file_func(f"Lade Gemeindegrenzen: {path}")
-    gemeinden = gpd.read_file(path)
-
+    log_file_func(f"Lade Gemeindegrenzen: {AppConfig().resolve_gemeinden_path()}")
     ost = pd.to_numeric(out_df["ostwert2"], errors="coerce")
     nord = pd.to_numeric(out_df["nordwert2"], errors="coerce")
     valid = ost.notna() & nord.notna()
-    points = gpd.GeoDataFrame(
-        geometry=gpd.points_from_xy(ost[valid], nord[valid]),
-        index=out_df.index[valid],
-        crs="EPSG:4326",
-    )
-    hits = gpd.sjoin(points, gemeinden[["GEN", "geometry"]], predicate="within")
-    # Punkt exakt auf einer Grenze → mehrere Treffer; der erste gilt
-    gemeinde = hits[~hits.index.duplicated()]["GEN"]
+    gemeinde = find_gemeinden(ost, nord)
 
     id_col = copy_column(df_in, "id")
     changed = 0
