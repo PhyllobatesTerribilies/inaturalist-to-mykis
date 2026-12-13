@@ -1,7 +1,7 @@
 # Dokumentation – inaturalist-to-mykis
 
-**Version:** 0.16.0  
-**Datum:** 2026-11-30
+**Version:** 0.17.0  
+**Datum:** 2026-12-13
 
 ---
 
@@ -43,28 +43,6 @@ Ein Kartenfeld ist rund 3 × 3 km groß. Gibt es darin mehrere Fundorte aus der 
 | **Versteckte Standorte aussortieren**  | Alle verdeckten Funde werden übernommen             | Verdeckte Funde ohne echte Koordinaten werden nicht übernommen                               | `geoprivacy`, `private_latitude`, `private_longitude`                                          |
 | **Ort = Gemeinde aus Koordinaten**     | Der Ort kommt aus dem Ortstext von iNaturalist      | Der Ort ist die Gemeinde, in der der Fundpunkt liegt                                         | aus: `place_guess`; an: `private_latitude`, `private_longitude`, sonst `latitude`, `longitude` |
 
-### Häufige Fragen
-
-Bei jeder Konvertierung entsteht eine Log-Datei im Ordner `logs` neben dem Programm. Am schnellsten findet man einen Fund darin über seine iNaturalist-Nummer (`id`). Das ist die Zahl am Ende der Internetadresse, z. B. `396627960` bei `inaturalist.org/observations/396627960`.
-
-**Mein Fund fehlt in der Ziel-Datei. Warum?**  
-Entweder ist er als bereits erfasst markiert (`field:mykis-erfassung` = Ja), oder er ist verdeckt (`geoprivacy` = obscured) und die echten Koordinaten fehlen (`private_latitude`, `private_longitude`). Der Grund steht im Log.
-
-**Ich darf den echten Standort sehen, der Fund wird aber trotzdem aussortiert. Warum?**  
-Entscheidend ist, was in der Export-Datei steht. Dort müssen beim Fund die Spalten `private_latitude` **und** `private_longitude` ausgefüllt sein. Fehlen die Spalten, beim Export unter „Geo“ auf „Alle“ klicken ([Kapitel 6.1](#61-vorbereitung-in-inaturalist-expot)). Sind die Spalten da, aber leer, hat iNaturalist die Koordinaten nicht mitgeliefert. Das hängt auch davon ab, ob nach Benutzer oder nach Projekt exportiert wurde. Der Hinweis dazu steht auf der Export-Seite unter „Geo“.
-
-**Warum steht ein anderer Ort da als bei iNaturalist?**  
-Bei iNaturalist steht der Ort in `place_guess`. Der eingetragene Ort kommt dann aus der Fundort-Referenzliste oder aus der Option „Ort = Gemeinde aus Koordinaten“. Im Log stehen der alte und der neue Ort.
-
-**Warum steht eine Postleitzahl vor dem Ort?**  
-Sie stand schon im Ortstext von iNaturalist (`place_guess`) oder in der Fundort-Referenzliste. Das Programm übernimmt beides unverändert.
-
-**Warum fehlen die Koordinaten in der Ziel-Datei?**  
-Der Fund wurde einem Fundort aus der Referenzliste zugeordnet und wird dann über dessen MTB verortet. Die ursprünglichen Koordinaten stehen in der Datei `…_changes.csv` im Ordner `logs`.
-
-**Warum fehlt das MTB?**  
-Der Fund liegt außerhalb Deutschlands, oder die Export-Datei enthält keine Koordinaten (`latitude` und `longitude` sind leer, ebenso `private_latitude` und `private_longitude`).
-
 ---
 
 ## 1. Einleitung
@@ -76,7 +54,7 @@ Funktionen:
 - Konvertierung der Daten
 - Erfassung Filter (field:mykis-erfassung)
 - Standort Filter (geoprivacy = obscured, ohne private Koordinaten)
-- Koordinaten umwandlung in MTB 16tel
+- Umwandlung der Koordinaten in MTB mit 64tel-Quadrant (z. B. `1626,342`)
 - Namenszuordnung
 - Fundort Zuordnung
 - Log Datei
@@ -106,7 +84,7 @@ Weitere Informationen findet man weiter un in der Dokumentation.
 
 ### 2.1 Programmstart
 
-![alt text](C:\workspace\INaturlist_Mykis_Konvertierung%20_github\docs\medien_docs\image.png)
+![Programmordner mit der EXE-Datei](bilder/programmordner.png)
 
 ```
 Doppelklick auf: inaturalist-to-mykis.exe
@@ -116,14 +94,16 @@ Doppelklick auf: inaturalist-to-mykis.exe
 
 Nach dem ausführen des Programms öffnet sich folgendes Fenster:
 
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-07-07-20-55-10-image.png)**Legende:**
+![Hauptfenster mit farbig markierten Bereichen](bilder/hauptfenster.png)
+
+**Legende:**
 
 - GRÜN **Eingabefeld:** iNaturalist-Exportdatei
 - ROT **Ausgabefeld:** Konvertierte Datei bzw bestehende Datei (mykdate.xls)
 - ROSA **Fundortrefernz Liste:** Liste bestehender Fundort zur Fundortzurodnung bei neuen Datensätzen
 - SCHWARZ **Namenszurodnungs Liste:** List mit user_login und Mykisnamen
 - GELB **Optionen:** Auswahloption,
-- BLAU **Protokoll:** Live-Status und Meldungen
+- BLAU **Protokoll:** Live-Status und Meldungen, am Ende die gespeicherten Log-Dateien
 
 > **Zuletzt verwendete Pfade merken:** Das Programm merkt sich automatisch die
 > Ausgabedatei, die Fundort-Referenzliste, die Namensliste sowie die Optionen
@@ -178,6 +158,9 @@ INFO: Tabelle eingelesen
 Zeilen: 216
 Datei: C:\...\observations-527425_mykis.xls
 ==================================================
+
+📝 Gespeicherte Log-Dateien in C:\...\logs:
+   - Log-Datei: inat_to_mykis_2026-12-13_14-45-51.log
 ```
 
 ### 3.2 Anhängen an bestehende Datei
@@ -191,7 +174,7 @@ Datei: C:\...\observations-527425_mykis.xls
 
 - Checkbox aktivieren: **"An bestehende Mykis-Datei anhängen"**
 - Bei der Auswahl der Ausgabedatei ändert sich der Button zu: **"Datei zum Anhängen wählen…"**
-  ![alt text](C:\workspace\INaturlist_Mykis_Konvertierung%20_github\docs\medien_docs\image-2.png)
+  ![Anhänge-Modus: Haken gesetzt, Button „Datei zum Anhängen wählen…“](bilder/anhaengen.png)
 
 **Schritt 3:** Bestehende Datei wählen
 
@@ -280,9 +263,28 @@ Szenario: Spalten stimmen NICHT überein:
 **Schritt 3:** Konvertieren
 
 - Die neuen Datensätze werden jetzt mit der Referenz Fundortliste überprüft. Bei Übereinstimmung mit den 16tel Quadranten, werden vordefinierte Spalten des Refernzdatensatzes auf den neuen Datensatz kopiert.
+- Enthält die Referenzliste noch Einträge mit der Ortslage „iNaturalist“, fragt das Programm vorher nach:
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ iNaturalist-Einträge in der Fundortliste                 │
+├──────────────────────────────────────────────────────────┤
+│ Die Fundort-Referenzliste enthält 98 Einträge mit der    │
+│ Ortslage „iNaturalist“:                                  │
+│                                                          │
+│ Zeile 11: Aasbütteler Weg (MTB 1922,223)                 │
+│ …                                                        │
+│                                                          │
+│ Trotzdem mit der Konvertierung fortfahren?               │
+│                                                          │
+│                [Ja]           [Nein]                     │
+└──────────────────────────────────────────────────────────┘
+```
+
+- Empfohlen ist **Nein**: zuerst die Einträge in der Referenzliste korrigieren oder löschen, dann neu konvertieren. Alle betroffenen Einträge stehen in einer CSV-Datei im Ordner `logs` (Details in [Kapitel 4.4](#44-fundort-zuordnung)).
 - Mehr Information zu der Fundortzuordnung findest man hier. [Fundortzuordnung](#44-fundort-zuordnung)
 
-## 3.4 Namenszuordnung
+### 3.4 Namenszuordnung
 
 **Schritt 1:** Eingabedatei und Ausgabedatei wählen
 
@@ -290,11 +292,11 @@ Szenario: Spalten stimmen NICHT überein:
 
 **Schritt 2:** Namenszurodnungs Liste auswählen
 
-- Achtung Liste muss mindestens die Spalten "user_login" und "mykis-namen" haben. Die Spaltennamen muss exakt sein (Groß & Kleinschreibung ist egal)
+- Achtung Liste muss mindestens die Spalten "user_login" und "mykis-name" haben. Die Spaltennamen muss exakt sein (Groß & Kleinschreibung ist egal)
   
-  ![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-05-18-12-10-39-image.png)
+  ![Beispiel einer Namensliste](bilder/namensliste.png)
 
-**Schritt 2:** Konvertieren
+**Schritt 3:** Konvertieren
 
 - Die neuen Datensätze werden jetzt mit der Namenszurodnungs Liste überprüft. Bei Übereinstimmung mit einem user_login, wird der Mykis Name in den neuen Datensatz im Feld "Erfasser" eingetragen
 - Mehr Information zu der Namenszurordnung findest man hier [Namenzurordnung](#45-namenszuordnung). 
@@ -313,13 +315,13 @@ Beispiel: Mykis: Gattung --> iNaturalist: scientific_name \ species_guess --> Da
 | ART             | scientific_name \ species_guess           | Alle Wörter nach dem 1. wird verwendet z.b: Amanita muscaria --> "muscaria"                                                             |
 | BASIS_datum1    | observed_on \ observed_on_string          | Datum Format wird extrahiert (JJJJ-MM-DD) und als TT.MM.JJJJ ausgegeben                                                                 |
 | datum2          | observed_on \ observed_on_string          | Datum Format wird extrahiert (JJJJ-MM-DD) und als TT.MM.JJJJ ausgegeben                                                                 |
-| erfasser        | user_name \ user_login                    | 1. Wort wird als Vorname verwendet und die Restlichen als Nachname - Formatausgabe: Nachname, Vorname z.b: Maren Kamke --> Kamke, Maren |
-| sammler         | field:mykis-leg. \ user_name \ user_login | 1. Wort wird als Vorname verwendet und die Restlichen als Nachname - Formatausgabe: Nachname, Vorname z.b: Maren Kamke --> Kamke, Maren |
-| bestimmer       | field:mykis-det. \ user_name \ user_login | 1. Wort wird als Vorname verwendet und die Restlichen als Nachname - Formatausgabe: Nachname, Vorname z.b: Maren Kamke --> Kamke, Maren |
+| erfasser        | user_name \ user_login                    | Letztes Wort ist der Nachname, der Rest der Vorname - Formatausgabe: Nachname, Vorname z.b: Max Mustermann --> Mustermann, Max |
+| sammler         | field:mykis-leg. \ user_name \ user_login | Letztes Wort ist der Nachname, der Rest der Vorname - Formatausgabe: Nachname, Vorname z.b: Max Mustermann --> Mustermann, Max |
+| bestimmer       | field:mykis-det. \ user_name \ user_login | Letztes Wort ist der Nachname, der Rest der Vorname - Formatausgabe: Nachname, Vorname z.b: Max Mustermann --> Mustermann, Max |
 | nachweisquelle  | -                                         | "iNaturalist" wird fix hinterlegt                                                                                                       |
-| nordwert2       | latitude                                  | Ortskoordinaten                                                                                                                         |
-| ostwert2        | longitude                                 | Ortskoordinaten                                                                                                                         |
-| Foto_Zeichnung  | id                                        | "iNNr: id"  z.b:z.b: iNNr:260724269                                                                                                     |
+| nordwert2       | private_latitude \ latitude   | Ortskoordinaten                                                                                                                         |
+| ostwert2        | private_longitude \ longitude | Ortskoordinaten                                                                                                                         |
+| Foto_Zeichnung  | id                                        | "iNNr: id"  z.b: iNNr:260724269                                                                                                     |
 | art_bemerkung   | field:mykis-bemerkung                     |                                                                                                                                         |
 | organ_substrat  | field:mykis-substrat_organ                |                                                                                                                                         |
 | substratzustand | field:mykis-substrat_zustand              |                                                                                                                                         |
@@ -334,6 +336,9 @@ Beispiel: Mykis: Gattung --> iNaturalist: scientific_name \ species_guess --> Da
 | BASIS_ortslage  | -                                         | "iNaturalist" wird fix hinterlegt                                                                                                       |
 | MTB             | -                                         | MTB-Q64 wird berechnet aus nordwert2 und ostwert2                                                                                       |
 | Ungenauigkeit   | positional_accuracy                       |                                                                                                                                         |
+| verbleib        | field:mykis-verbleib                      | |
+| beleg_nr        | field:mykis-beleg-nr.                     | |
+| Qualität        | field:mykis-qualität                      | Umwandlung in die Mykis-ID, siehe 4.7 |
 
 ### 4.2 Ortsdaten
 
@@ -399,7 +404,7 @@ place_guess        Koordinate liegt in   → BASIS_ort
 ```
 
 - Bei verdeckten Beobachtungen werden die privaten Originalkoordinaten verwendet, sofern sie im Export enthalten sind.
-- Funde außerhalb Deutschlands oder ohne Koordinate behalten den Ort aus `place_guess`.
+- Funde außerhalb der deutschen Gemeinden (Ausland, Meer) oder ohne Koordinate behalten den Ort aus `place_guess`.
 - Ist eine Fundort-Referenzliste gewählt und wird ein Fund einem Referenz-Fundort zugeordnet, haben die Ortsfelder der Referenzliste weiterhin Vorrang.
 - Jede Änderung gegenüber `place_guess` wird in der Log-Datei vermerkt (siehe Kapitel 5).
 - Die Zuordnung läuft vollständig offline, es werden keine Koordinaten an externe Dienste gesendet.
@@ -410,11 +415,7 @@ Die Datei `assets/vg250_gemeinden.gpkg` wird mit `scripts/build_gemeinden.py` au
 
 #### Standortbeschreibung (BASIS_ortslage)
 
-```
-Quelle:   place_guess (erster Teil bei 4+ Teilen)
-          "Meilwald mit Eisgrube, Erlangen, Bayern, DE" 
-          → "Meilwald mit Eisgrube"
-```
+Hier steht immer „iNaturalist“, außer der Fund wurde einem Fundort aus der Referenzliste zugeordnet. Dann gilt dessen Ortslage (siehe 4.4).
 
 ### 4.3 iNaturalist Daten Filterung
 
@@ -425,7 +426,6 @@ Wenn das Feld "field:mykis-erfassung" in der Datei vorhanden ist,  wird jede Zei
 | ------ |
 | yes    |
 | ja     |
-|        |
 
 **Option „Versteckte Standorte aussortieren“**
 
@@ -454,9 +454,9 @@ Die Fundort-Zuordnung ist nur aktiv, wenn eine Fundort-Referenzliste ausgewählt
 
 Gibt es **mehrere** Referenz-Einträge im 16tel-Quadranten, aber **keiner davon hat Koordinaten**, erscheint in der Log-Datei z. B.:
 
-`Fundort-Zuordnung:[25] --> Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (ostwert2,nordwert2)`
+`Fundort-Zuordnung [Zeile 27, iNat ID: 4711] Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (ostwert2,nordwert2)`
 
-Das bedeutet: Für diese Beobachtung (Index 25) konnte im Quadranten `3647,24` kein Referenz-Fundort ausgewählt werden – es wird nichts übertragen.
+Das bedeutet: Für diese Beobachtung (Excel-Zeile 27) konnte im Quadranten `3647,24` kein Referenz-Fundort ausgewählt werden – es wird nichts übertragen.
 
 **iNaturalist-Einträge in der Referenzliste:** Einträge mit der Ortslage „iNaturalist“ stammen aus früheren Importen. Ihr Ort ist ungeprüft und oft keine Gemeinde (z. B. „Schleswig-Holstein“ oder „Rieseby Krieseby“). Beim Abgleich würde er auf neue Funde im selben 16tel-Quadranten übertragen, auch bei aktiver Option „Ort = Gemeinde aus Koordinaten“.
 
@@ -468,6 +468,8 @@ Enthält die Liste solche Einträge, fragt das Programm vor der Konvertierung na
 | Ja      | Die Konvertierung läuft weiter, die Einträge werden wie alle anderen verwendet und in der Log-Datei vermerkt.      |
 
 In beiden Fällen entsteht im Ordner `logs` die Datei `…_fundortliste_inaturalist.csv`. Sie enthält alle betroffenen Einträge mit ihrer Excel-Zeile in der Referenzliste, Ort, MTB und Koordinaten. Die Spalte `Vorschlag_BASIS_ort` nennt die amtliche Gemeinde an diesen Koordinaten.
+
+**Liste überarbeiten:** Für jeden Eintrag einen richtigen Ort **und** eine eigene Ortslage eintragen oder den Eintrag löschen. Bleibt die Ortslage „iNaturalist“ stehen, fragt das Programm beim nächsten Mal wieder nach. Beim Löschen von unten nach oben arbeiten, sonst stimmen die Excel-Zeilen der CSV-Datei nicht mehr.
 
 > ⚠️ Der Vorschlag ist nur so genau wie die Koordinaten. Stammt ein Eintrag von einer verdeckten Beobachtung, kann die vorgeschlagene Gemeinde falsch sein. Ein Hinweis darauf ist ein Ort wie „Schleswig-Holstein“.
 
@@ -510,17 +512,17 @@ Die Groß & Kleinschreibung ist egal.
 
 Folgendes Bild zeigt eine Beispiel Datei:
 
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-05-18-12-10-39-image.png)
+![Beispiel einer Namensliste](bilder/namensliste.png)
 
 Desweiteren kann für die Namenszuordnung noch eine Option ausgewählt werden:
 
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-05-18-12-15-03-image.png)
+![Option „Erfasser = user_login“](bilder/option_erfasser.png)
 
 Standardmäßig ist die Option ausgeschaltet und dabei wird die automatische Namenskonvertierung auch noch durchgeführt (Name wird erstellt aus dem user_login oder user_name. Jedoch hat die Namenszuordnung immer die höhere Priorität, solange ein Eintrag vorhanden ist, wird dieser für das Feld "Erfasser" gewählt. 
 
 Bei Aktivierung dieser Option, wird in das Feld "Erfasser" der user_login geschrieben, solange kein Eintrag in der Namenszuordnungs - Liste vorhanden ist.
 
-###### 4.5 Wirt
+### 4.6 Wirt
 
 Das Feld **Wirt** wird aus der iNaturalist-Spalte `field:mykis-substrat/-wirt` übernommen. 
 
@@ -558,7 +560,7 @@ Beispiele: `Angiospermae` → `LAUBHOLZ/LAUBBAUM`, `Cervus elaphus` → `Rothirs
 
 > **💡 Eigene Wirte ergänzen:** Die Übersetzungstabelle ist eine bearbeitbare Datei – `assets/wirt_uebersetzungen.csv` (in der gepackten App unter `…\_internal\assets\`). Einfach in Excel öffnen, neue Zeilen im Format `iNaturalist-Name;Mykis-Bezeichnung` ergänzen und speichern. Die Änderungen greifen beim nächsten Konvertieren – ohne Code-Anpassung und ohne Neustart. Fehlt die Datei, verwendet das Programm die oben gezeigten Standardwerte.
 
-###### 4.5 Qualität
+### 4.7 Qualität
 
 Das Feld `field:mykis-qualität` aus dem iNaturalist-Export wird über folgende Tabelle in die Mykis-Qualitäts-ID umgewandelt:
 
@@ -578,28 +580,28 @@ Das Feld `field:mykis-qualität` aus dem iNaturalist-Export wird über folgende 
 
 ## 5. Log
 
-Bei jeder Konvertierung erstellt das Programm automatisch eine **Log-Datei** mit Zeitstempel (z. B. `inat_to_mykis_2026-07-07_14-05-33.log`) im Ordner `logs/`. Sie dient der Qualitätssicherung und zeigt im Detail, wie die Daten gefiltert, umgewandelt und zugeordnet wurden.
+Bei jeder Konvertierung erstellt das Programm automatisch eine **Log-Datei** mit Zeitstempel (z. B. `inat_to_mykis_2026-07-07_14-05-33.log`) im Ordner `logs/`. Sie dient der Qualitätssicherung und zeigt im Detail, wie die Daten gefiltert, umgewandelt und zugeordnet wurden. Das Protokoll-Fenster nennt am Ende den Ordner und alle gespeicherten Dateien.
 
 Die Datei enthält:
 
 - **Statistiken** zur Referenzdatei (Anzahl Einträge, gefundene `mtb`-Spalte, Anzahl der 16tel-Quadranten) und zum geladenen Shapefile.
 - **Einzelzeilen** zu jeder Umwandlung und jedem aussortierten oder fehlerhaften Datensatz.
 
-Die meisten Einzelzeilen beginnen mit dem Schritt und dem Datensatz-Index `[idx]`. Der Index bezieht sich auf die iNaturalist-Quelldatei – für die genaue Excel-Zeile gilt: **Excel-Zeile = idx + 2**. Die Pfeile (`→`) zeigen jeweils *alt → neu*.
+Die meisten Einzelzeilen nennen den Schritt, die Excel-Zeile im iNaturalist-Export und die iNaturalist-ID. Steht stattdessen nur eine Zahl in Klammern, z. B. `[12]`, gilt: **Excel-Zeile = Zahl + 2**. Die Pfeile (`→`) zeigen jeweils *alt → neu*.
 
 ### Log-Einträge
 
 | Eintrag (Beispiel)                                                                                          | Bedeutung                                                                                         |
 | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `Fundort-Zuordnung:[0] --> … 'BASIS_ortslage: 'iNaturalist' → 'OT …'`                                       | Datensatz 0 wurde einem Referenz-Fundort zugeordnet (je Feld alt → neu).                          |
+| `Fundort-Zuordnung [Zeile 2, iNat ID: 4711] 1626,342 → 1626.342: BASIS_ortslage: 'iNaturalist' → 'OT …'`    | Der Fund wurde einem Referenz-Fundort zugeordnet (je Feld alt → neu).                          |
 | `Fundort[12] Fehler: Koordinate (...) liegt nicht in Deutschland (außerhalb der TK25)`                      | Die Koordinaten liegen außerhalb der deutschen TK25-Karte – keine MTB-Zuordnung.                  |
 | `Fundort[7] Fehler: keine gültige Koordinate (...)`                                                         | Der Datensatz hat keine (gültigen) Koordinaten.                                                   |
-| `Fundort-Zuordnung:[25] --> Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (...)` | Im Quadranten liegen mehrere Referenzeinträge, aber keiner davon hat Koordinaten (siehe 4.4).     |
+| `Fundort-Zuordnung [Zeile 27, iNat ID: 4711] Error: Keiner der Referenz 16tel Quadranten [3647,24] hat Geokoordinaten (...)` | Im Quadranten liegen mehrere Referenzeinträge, aber keiner davon hat Koordinaten (siehe 4.4).     |
 | `Warnung: 2 Referenz-Einträge ohne Quadrant werden keinem Fund zugeordnet (z.B. 1626)`                      | Referenzeinträge mit MTB ohne Komma/Quadrant werden ignoriert (siehe 4.4).                        |
-| `Erfassungs-Filter (bereits erfasst) [25]: 288123 / Amanita muscaria`                                       | Aussortiert, weil `field:mykis-erfassung` = Ja/Yes ist.                                           |
+| `Erfassungs-Filter (bereits erfasst) [Zeile 27, iNat ID: 4711]: Amanita muscaria`                                     | Aussortiert, weil `field:mykis-erfassung` = Ja/Yes ist.                                           |
 | `Standort-Filter (obscured) [Zeile 9, iNat ID: 4711]: Boletus edulis`                                       | Aussortiert, weil `geoprivacy` = obscured ist und keine privaten Koordinaten vorliegen (nur wenn die Option aktiv ist, siehe 4.3). |
 | `Gemeinde-Zuordnung [iNat ID: 4711] 'Cottbus' → 'Jänschwalde'`                                              | Der Ort wurde über die Gemeindegrenzen ersetzt (nur wenn die Option aktiv ist, siehe 4.2).        |
-| `Wirt-Konvertierung [3]: 'coleoptera' → 'KÄFER'`                                                            | Der Wirt-Wert wurde übersetzt bzw. um „ sp." ergänzt.                                             |
+| `Wirt-Konvertierung [Zeile 5, iNat ID: 4711]: 'coleoptera' → 'KÄFER'`                                                           | Der Wirt-Wert wurde übersetzt bzw. um „ sp." ergänzt.                                             |
 | `Namenskonvertierung:[3] user_login 'maxm': 'M, Max' → 'Mustermann, Max'`                                   | Der Erfasser wurde über die Namensliste ersetzt.                                                  |
 | `Qualität[9]: unbekannter Wert '...' wird ignoriert`                                                        | Im Feld `field:mykis-qualität` stand ein nicht gelisteter Wert; die Zelle bleibt leer.            |
 
@@ -611,7 +613,7 @@ Info: MTB-Spalte gefunden als 'mtb'
 Shapefile geladen: 2980 MTB-Blätter
 Referenz Datei Einträge: 5808
 Referenz Datei verschiedene 16tel Quadranten: 1778
-Fundort-Zuordnung:[0] --> 1626,342 ' → ' 1626.342', 'BASIS_ortslage: 'iNaturalist' → 'OT Hasseldieksdamm Hofholz', BASIS_ort: 'Kiel' → 'Kiel', name_provinz: '' → 'Schleswig-Holstein', name_kreis: 'nan' → 'Kiel', …
+Fundort-Zuordnung [Zeile 2, iNat ID: 4711] 1626,342 → 1626.342: BASIS_ortslage: 'iNaturalist' → 'OT Hasseldieksdamm Hofholz', BASIS_ort: 'Kiel' → 'Kiel', name_provinz: '' → 'Schleswig-Holstein', name_kreis: 'nan' → 'Kiel', …
 ```
 
 ### Zusätzliche CSV-Dateien
@@ -638,7 +640,9 @@ Zusätzlich zur `.log`-Datei erzeugt das Programm – je nach gewählten Listen 
 
 [Beobachtungen exportieren · iNaturalist](https://www.inaturalist.org/observations/export?projects%5B%5D=mykis-kartierung) 
 
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-02-16-18-21-04-image.png)Bei der Standardauswahl werden die Mykis Felder nicht mitexportiert. Als Empehlung alle Mykis Felder mitexportieren:
+![MykIS-Felder im iNaturalist-Export](bilder/export_mykis_felder.png)
+
+Bei der Standardauswahl werden die Mykis Felder nicht mitexportiert. Als Empehlung alle Mykis Felder mitexportieren:
 Zurzeit werden folgeden Felder in der Konvertierung verwendet:
 
 - field:mykis-leg.
@@ -648,6 +652,13 @@ Zurzeit werden folgeden Felder in der Konvertierung verwendet:
 - field:mykis-substrat/-wirt
 - field:mykis-substrat_organ
 - field:mykis-wuchsstelle
+- field:mykis-pflanzengesellschaft
+- field:mykis-bemerkung
+- field:mykis-verbleib
+- field:mykis-beleg-nr.
+- field:mykis-qualität
+- field:mykis-its-sequenz
+- field:mykis-erfassung
 
 Folgende Felder sind auch noch wichtig um eine bessere Ortbeschreibung bzw eine konsistentere Ausgabe zu haben:
 
@@ -656,7 +667,7 @@ Folgende Felder sind auch noch wichtig um eine bessere Ortbeschreibung bzw eine 
 
 Am besten einfach bei Geo alle aktiveren:
 
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-02-16-18-20-42-image.png)
+![Geo-Felder im iNaturalist-Export](bilder/export_geo.png)
 
 ### 6.2 Backup-Strategie
 
@@ -682,22 +693,14 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 
 ## 8 Versions-Historie
 
-### Unveröffentlicht
+### v0.17.0 (2026-12-13)
 
-- Enthält die Fundort-Referenzliste Einträge mit der Ortslage „iNaturalist“ aus früheren Importen, warnt das Programm vor der Konvertierung, schreibt sie in eine Liste (`…_fundortliste_inaturalist.csv`) und fragt, ob es fortfahren soll (siehe 4.4)
-- Das Protokoll-Fenster ist größer und nennt am Ende alle gespeicherten Log-Dateien
-- Bugfix: Die Option „An bestehende Mykis-Datei anhängen“ wird jetzt zusammen mit der Ziel-Datei gemerkt. Bisher war sie nach einem Neustart aus, und die gemerkte Datei wurde ohne Rückfrage überschrieben
-- Vor dem Überschreiben einer vorhandenen Ziel-Datei fragt das Programm nach
-- Bugfix: Bleibt nach dem Filtern keine Beobachtung übrig, wird die Ziel-Datei nicht mehr durch eine leere Datei ersetzt
-- Bugfix Anhängen: Werte in den vorhandenen Zeilen bleiben unverändert (bisher z. B. Beleg-Nr. `00123` → `123`, Datumszellen → Text)
-- Bugfix Fundort-Referenzliste: Eine Zahl als Ortslage (z. B. `113`) bricht die Konvertierung nicht mehr ab
-- Bugfix Fundort-Referenzliste: Der nächstgelegene Fundort wird nach tatsächlicher Entfernung bestimmt. Bisher wurde in Grad verglichen, dadurch galten Fundorte im Osten oder Westen als zu weit entfernt
-- Bugfix: Das Bundesland wird nur noch bei Funden in Deutschland eingetragen (siehe 4.2)
-- Doku: Referenz-Fundorte ohne Koordinaten (4.4) und Spalte `id` der CSV-Dateien (5) richtiggestellt
-- Option „Versteckte Standorte aussortieren“: Verdeckte Beobachtungen (geoprivacy = obscured) bleiben erhalten, wenn die privaten Koordinaten vorhanden sind. Aussortiert werden nur noch verdeckte Beobachtungen ohne private Koordinaten (siehe 4.3)
-- Doku: neuer Überblick „Das Wichtigste auf einen Blick“ mit Entscheidungswegen und häufigen Fragen
-- Doku: Die HTML-Datei wird beim Bauen der EXE automatisch erzeugt und liegt neben dem Programm
-- Build: Das ZIP `inaturalist-to-mykis.zip` wird automatisch erstellt
+- Neu: Warnung, wenn die Fundort-Referenzliste alte iNaturalist-Einträge enthält, mit CSV-Liste und Ortsvorschlag (siehe 4.4)
+- Neu: Rückfrage, bevor eine vorhandene Ziel-Datei überschrieben wird
+- „Versteckte Standorte aussortieren“ behält verdeckte Funde, wenn die privaten Koordinaten vorhanden sind (siehe 4.3)
+- Größeres Protokoll-Fenster, das am Ende alle gespeicherten Log-Dateien nennt
+- Bugfix: Der nächstgelegene Fundort wird nach tatsächlicher Entfernung bestimmt, einige Funde bekommen dadurch einen anderen Fundort als bisher
+- Bugfix: Beim Anhängen bleiben die vorhandenen Zeilen unverändert (z. B. Beleg-Nr. `00123`)
 
 ### v0.16.0 (2026-11-30)
 
@@ -789,11 +792,7 @@ Vor jedem Anhängen, ein Backup (Eine Kopie) von der Original Datei machen.
 
 - Bugfix: iNaturalist Datei kompatibiltät verbessert: Fehler beim Einlesen gefixed
 
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-02-23-11-06-26-image.png)
-
 - Bugfix: Fehler beim öffnen der exportierten Datei in Excel 
-
-![](C:\Users\Julian%20Grausgruber\AppData\Roaming\marktext\images\2026-02-23-11-08-34-image.png)
 
 #### v0.4.0 (2026-02-21)
 

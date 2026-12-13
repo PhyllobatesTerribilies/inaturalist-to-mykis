@@ -499,7 +499,7 @@ def test_dedupe_name_changes():
             "user_login": "julia",
             "user_name": "Julia G",
             "erfasser_alt": "G, Julia",
-            "erfasser_neu": "Grausgruber, Julia",
+            "erfasser_neu": "Musterfrau, Julia",
         },
     ]
     assert dedupe_name_changes(records) == [
@@ -516,7 +516,7 @@ def test_dedupe_name_changes():
             "user_login": "julia",
             "user_name": "Julia G",
             "erfasser_alt": "G, Julia",
-            "erfasser_neu": "Grausgruber, Julia",
+            "erfasser_neu": "Musterfrau, Julia",
             "anzahl": 1,
         },
     ]
