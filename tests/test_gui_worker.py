@@ -259,7 +259,7 @@ def test_referenz_mit_zahl_als_ortslage(tmp_path, box):
 # Warnung bei iNaturalist-Einträgen in der Referenzliste
 # ==============================================================================
 
-INAT_DIALOG = ("askyesno", "iNaturalist-Einträge in der Fundortliste")
+INAT_DIALOG = ("askyesno", "iNaturalist-Einträge in der Fundort-Referenzliste")
 
 
 def _referenz(tmp_path: Path, ortslage: str) -> Path:

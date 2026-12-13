@@ -5,7 +5,7 @@
 <rect width="960" height="672" rx="12" fill="#ffffff"/>
 <rect x="40" y="24" width="430" height="48" rx="24" fill="#e8eef5" stroke="#52606d" stroke-width="2"/><text x="255.0" y="54" text-anchor="middle">Der Fund wird übernommen</text>
 <line x1="255.0" y1="72" x2="255.0" y2="113" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/>
-<rect x="40" y="116" width="430" height="100" rx="10" fill="#ffffff" stroke="#52606d" stroke-width="2"/><text x="255.0" y="160" text-anchor="middle">Gibt es in der Fundort-Referenzliste</text><text x="255.0" y="184" text-anchor="middle">einen Fundort im selben Kartenfeld?</text>
+<rect x="40" y="116" width="430" height="100" rx="10" fill="#ffffff" stroke="#52606d" stroke-width="2"/><text x="255.0" y="160" text-anchor="middle">Gibt es in der Fundort-Referenzliste</text><text x="255.0" y="184" text-anchor="middle">einen Fundort im selben 16tel-Quadranten?</text>
 <line x1="470" y1="166.0" x2="587" y2="166.0" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="528.5" y="157.0" text-anchor="middle" font-weight="600">Ja</text>
 <rect x="590" y="116" width="330" height="100" rx="10" fill="#e3f4e8" stroke="#2f855a" stroke-width="2"/><text x="755.0" y="172" text-anchor="middle" font-weight="600">Ort aus der Referenzliste</text>
 <line x1="255.0" y1="216" x2="255.0" y2="257" stroke="#52606d" stroke-width="2" marker-end="url(#p)"/><text x="269.0" y="241.5" font-weight="600">Nein, oder keine Liste gewählt</text>

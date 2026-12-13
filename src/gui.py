@@ -537,21 +537,19 @@ class App(tk.Tk):
 
     def pick_input(self) -> None:
         """Dialog für Eingabedatei."""
-        if self._pick_table_into(self.var_input, "Eingabedatei wählen"):
+        if self._pick_table_into(self.var_input, "iNaturalist-Export wählen"):
             self.suggest_output()
 
     def pick_ref(self) -> None:
         """Dialog für optionale Fundort-Referenzdatei."""
-        p = self._pick_table_into(self.var_ref, "Referenzdatei wählen")
+        p = self._pick_table_into(self.var_ref, "Fundort-Referenzliste wählen")
         if p:
             self.log(f"\n📄 Fundort-Referenzliste gewählt: {Path(p).name}")
             self._log_table_columns(p)
 
     def pick_name_ref(self) -> None:
         """Dialog für optionale Namenskonvertierungs-Datei."""
-        p = self._pick_table_into(
-            self.var_name_ref, "Namenskonvertierungs-Datei wählen"
-        )
+        p = self._pick_table_into(self.var_name_ref, "Namensliste wählen")
         if p:
             self.log(f"\n📄 Namensliste gewählt: {Path(p).name}")
             self._log_table_columns(p)
@@ -575,7 +573,7 @@ class App(tk.Tk):
         else:
             # Normal-Modus: neue Datei speichern
             p = filedialog.asksaveasfilename(
-                title="Ausgabedatei wählen",
+                title="Ziel-Datei wählen",
                 defaultextension=".xls",
                 filetypes=MYKIS_FILETYPES,
             )
@@ -641,7 +639,9 @@ class App(tk.Tk):
 
         # Validierung
         if not inp:
-            messagebox.showwarning("Hinweis", "Bitte eine Eingabedatei auswählen.")
+            messagebox.showwarning(
+                "Hinweis", "Bitte einen iNaturalist-Export auswählen."
+            )
             return
 
         if not out:
@@ -651,7 +651,7 @@ class App(tk.Tk):
                 out = self.var_output.get().strip()
 
             if not out:
-                messagebox.showwarning("Hinweis", "Bitte eine Ausgabedatei wählen.")
+                messagebox.showwarning("Hinweis", "Bitte eine Ziel-Datei wählen.")
                 return
 
         # Im Normal-Modus wird die Ziel-Datei ersetzt. Das Feld kann aus der
@@ -711,7 +711,7 @@ class App(tk.Tk):
         return bool(
             self._run_on_main(
                 lambda: messagebox.askyesno(
-                    "iNaturalist-Einträge in der Fundortliste",
+                    "iNaturalist-Einträge in der Fundort-Referenzliste",
                     f"Die Fundort-Referenzliste enthält {len(entries)} Einträge "
                     f"mit der Ortslage „iNaturalist“:\n\n"
                     f"{examples}\n\n"
@@ -781,7 +781,7 @@ class App(tk.Tk):
             # -----------------------------------------------------------------
             # 2. Eingabedatei prüfen
             # -----------------------------------------------------------------
-            self.log("\n🔍 Prüfe Eingabedatei auf benötigte Spalten...")
+            self.log("\n🔍 Prüfe iNaturalist-Export auf benötigte Spalten...")
             errors, warnings = validate_inat_columns(df)
 
             for w in warnings:
@@ -793,7 +793,7 @@ class App(tk.Tk):
                 self.log("\n❌ Abbruch: Pflichtspalten fehlen.")
                 self._run_on_main(
                     lambda: messagebox.showerror(
-                        "Eingabedatei unvollständig",
+                        "iNaturalist-Export unvollständig",
                         "Pflichtspalten fehlen!\n\nDetails siehe Protokoll-Fenster.",
                     )
                 )
@@ -825,7 +825,7 @@ class App(tk.Tk):
                         inat_list, sep=";", index=False, encoding="utf-8-sig"
                     )
                     saved_logs.append(
-                        ("iNaturalist-Einträge der Fundortliste", inat_list)
+                        ("iNaturalist-Einträge der Fundort-Referenzliste", inat_list)
                     )
                     if not self._confirm_inat_references(ref, inat_refs, inat_list):
                         self.log(
