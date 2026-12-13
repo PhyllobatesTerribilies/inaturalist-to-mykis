@@ -647,11 +647,18 @@ Die Datei <code>assets/vg250_gemeinden.gpkg</code> wird mit <code>scripts/build_
 </tr>
 </tbody>
 </table></div>
-<p>In beiden Fällen entsteht im Ordner <code>logs</code> die Datei <code>…_fundortliste_inaturalist.csv</code>. Sie enthält alle betroffenen Einträge mit ihrer Excel-Zeile in der Referenzliste, Ort, MTB und Koordinaten. Die Spalte <code>Vorschlag_BASIS_ort</code> nennt die amtliche Gemeinde an diesen Koordinaten.</p>
+<p>In beiden Fällen stehen die betroffenen Einträge in der Datei <code>…_fundortliste_pruefen.csv</code> im Ordner <code>logs</code>.</p>
 <p><strong>Liste überarbeiten:</strong> Für jeden Eintrag einen richtigen Ort <strong>und</strong> eine eigene Ortslage eintragen oder den Eintrag löschen. Bleibt die Ortslage „iNaturalist“ stehen, fragt das Programm beim nächsten Mal wieder nach. Beim Löschen von unten nach oben arbeiten, sonst stimmen die Excel-Zeilen der CSV-Datei nicht mehr.</p>
 <blockquote>
 <p>⚠️ Der Vorschlag ist nur so genau wie die Koordinaten. Stammt ein Eintrag von einer verdeckten (obscured) Beobachtung, kann die vorgeschlagene Gemeinde falsch sein. Ein Hinweis darauf ist ein Ort wie „Schleswig-Holstein“.</p>
 </blockquote>
+<p><strong>Liste zum Prüfen:</strong> Das Programm prüft bei jeder Konvertierung die ganze Referenzliste. Die Datei <code>…_fundortliste_pruefen.csv</code> enthält alle Einträge, die zu prüfen sind. Die Spalte <code>Hinweis</code> nennt den Grund:</p>
+<ul>
+<li><strong>iNaturalist-Eintrag:</strong> Die Ortslage ist „iNaturalist“.</li>
+<li><strong>Koordinaten in keiner deutschen Gemeinde:</strong> Der Punkt liegt z. B. im Meer oder im Ausland. An der Küste und im Ausland kann das richtig sein.</li>
+<li><strong>Keine Koordinaten</strong></li>
+</ul>
+<p><code>Zeile</code> ist die Excel-Zeile in der Referenzliste, <code>Vorschlag_BASIS_ort</code> die amtliche Gemeinde an den Koordinaten. Nur bei iNaturalist-Einträgen fragt das Programm nach, die anderen meldet es im Protokoll-Fenster und in der Log-Datei.</p>
 <p>Folgende Daten werden übertragen:</p>
 <ul>
 <li>BASIS_ort</li>
@@ -946,9 +953,9 @@ Fundort-Zuordnung [Zeile 2, iNat ID: 4711] 1626,342 → 1626.342: BASIS_ortslage
 <td>Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (<code>ostwert2_original</code>/<code>nordwert2_original</code>) und allen Feldänderungen (<code>MTB_alt</code>/<code>MTB_neu</code> und je Ortsfeld ein <code>_alt</code>/<code>_neu</code>-Paar).</td>
 </tr>
 <tr>
-<td><code>…_fundortliste_inaturalist.csv</code></td>
-<td>mit Fundort-Referenzliste, die Einträge mit der Ortslage „iNaturalist“ enthält</td>
-<td>Alle diese Einträge mit Excel-Zeile, Ort, Vorschlag für den Ort, MTB und Koordinaten zum Überarbeiten der Referenzliste (siehe 4.4).</td>
+<td><code>…_fundortliste_pruefen.csv</code></td>
+<td>mit Fundort-Referenzliste, wenn sie Einträge enthält, die zu prüfen sind</td>
+<td>Alle diese Einträge mit Excel-Zeile, Ort, Vorschlag für den Ort, Hinweis, MTB und Koordinaten (siehe 4.4).</td>
 </tr>
 <tr>
 <td><code>…_namen.csv</code></td>

@@ -63,6 +63,7 @@ class FakeApp:
         return self.logs
 
     _confirm_inat_references = gui.App._confirm_inat_references
+    _reference_hints = staticmethod(gui.App._reference_hints)
 
     def _convert_worker(self, *args: Any) -> None:
         self.started.append(args)
@@ -286,7 +287,7 @@ def test_inat_eintraege_nein_bricht_ab(tmp_path, box):
     assert box.calls == [INAT_DIALOG]
     assert out.read_bytes() == b"Bestand"
     # Die Liste für die Überarbeitung entsteht auch bei Abbruch
-    (liste,) = tmp_path.glob("*_fundortliste_inaturalist.csv")
+    (liste,) = tmp_path.glob("*_fundortliste_pruefen.csv")
     rows = pd.read_csv(liste, sep=";", dtype=str)
     assert rows[
         ["Zeile", "BASIS_ort", "Vorschlag_BASIS_ort", "MTB"]
@@ -303,11 +304,59 @@ def test_inat_eintraege_ja_konvertiert_und_steht_im_log(tmp_path, box):
     assert "1 iNaturalist-Einträge" in log.read_text(encoding="utf-8")
 
 
+def test_ganze_referenzliste_wird_auf_koordinaten_geprueft(tmp_path, box):
+    ref = tmp_path / "ref.xlsx"
+    pd.DataFrame(
+        {
+            "mtb": [3647.23, 1215.121, 1000.11],
+            "ostwert2": [13.6, 8.2175, None],
+            "nordwert2": [52.3, 54.7974, None],
+            "BASIS_ort": ["Zeuthen", "Sylt", "X"],
+            "BASIS_ortslage": ["Seeufer", "Strand", "Y"],
+        }
+    ).to_excel(ref, index=False)
+    messages = _convert(tmp_path, _export(tmp_path), tmp_path / "ziel.xlsx", ref=ref)
+
+    # Nur ein Hinweis, keine Rückfrage
+    assert box.calls == [("showinfo", "Fertig")]
+    (liste,) = tmp_path.glob("*_fundortliste_pruefen.csv")
+    rows = pd.read_csv(liste, sep=";", dtype=str, keep_default_na=False)
+    assert rows["Zeile"].tolist() == ["3", "4"]
+    assert rows["Hinweis"].tolist() == [
+        "Koordinaten in keiner deutschen Gemeinde",
+        "Keine Koordinaten",
+    ]
+    (log,) = tmp_path.glob("*.log")
+    for text in ("\n".join(messages), log.read_text(encoding="utf-8")):
+        assert "keiner deutschen Gemeinde, bitte prüfen – Zeile 3" in text
+        assert "Keine Koordinaten, bitte prüfen – Zeile 4" in text
+
+
+def test_inat_eintrag_im_meer_steht_einmal_mit_beiden_gruenden(tmp_path, box):
+    ref = tmp_path / "ref.xlsx"
+    pd.DataFrame(
+        {
+            "mtb": [1215.121],
+            "ostwert2": [8.2175],
+            "nordwert2": [54.7974],
+            "BASIS_ort": ["Germany"],
+            "BASIS_ortslage": ["iNaturalist"],
+        }
+    ).to_excel(ref, index=False)
+    _convert(tmp_path, _export(tmp_path), tmp_path / "ziel.xlsx", ref=ref)
+    assert box.calls[0] == INAT_DIALOG
+    (liste,) = tmp_path.glob("*_fundortliste_pruefen.csv")
+    rows = pd.read_csv(liste, sep=";", dtype=str)
+    assert rows["Hinweis"].tolist() == [
+        "iNaturalist-Eintrag, Koordinaten in keiner deutschen Gemeinde"
+    ]
+
+
 def test_saubere_referenzliste_fragt_nicht(tmp_path, box):
     out = tmp_path / "ziel.xlsx"
     _convert(tmp_path, _export(tmp_path), out, ref=_referenz(tmp_path, "Seeufer"))
     assert box.calls == [("showinfo", "Fertig")]
-    assert not list(tmp_path.glob("*_fundortliste_inaturalist.csv"))
+    assert not list(tmp_path.glob("*_fundortliste_pruefen.csv"))
 
 
 def test_protokoll_nennt_alle_gespeicherten_log_dateien(tmp_path, box):

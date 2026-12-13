@@ -670,13 +670,14 @@ NAME_CHANGE_LOG_COLUMNS = [
     "erfasser_neu",
 ]
 
-# Spaltenkopf der Liste mit iNaturalist-Einträgen aus der Referenzliste
+# Spaltenkopf der CSV-Liste mit den zu prüfenden Einträgen der Referenzliste
 # ("Zeile" = Excel-Zeile in der Referenzliste, "Vorschlag_BASIS_ort" = amtliche
 # Gemeinde an den Koordinaten des Eintrags)
-INAT_REFERENCE_COLUMNS = [
+REFERENCE_CHECK_COLUMNS = [
     "Zeile",
     "BASIS_ort",
     "Vorschlag_BASIS_ort",
+    "Hinweis",
     "BASIS_ortslage",
     "MTB",
     "ostwert2",
@@ -685,6 +686,11 @@ INAT_REFERENCE_COLUMNS = [
     "name_provinz",
     "name_staat",
 ]
+
+# Texte der Spalte "Hinweis" (bei mehreren Gründen mit Komma verbunden)
+HINT_INAT = "iNaturalist-Eintrag"
+HINT_OUTSIDE = "Koordinaten in keiner deutschen Gemeinde"
+HINT_MISSING = "Keine Koordinaten"
 
 # Spaltenkopf der zweiten, deduplizierten Namens-CSV (eine Zeile pro user_login)
 NAME_UNIQUE_LOG_COLUMNS = [
@@ -1141,36 +1147,51 @@ def load_mtb_reference(
     return mtb_ref_df
 
 
-def find_inat_reference_entries(mtb_ref_df: pd.DataFrame) -> pd.DataFrame:
+def is_inat_reference(ortslage: pd.Series) -> pd.Series:
     """
-    Findet Referenz-Einträge, die aus einem früheren iNaturalist-Import stammen.
+    Erkennt Referenz-Einträge, die aus einem früheren iNaturalist-Import stammen.
 
     Erkennbar an der Ortslage "iNaturalist", die map_locations jedem Fund ohne
     Referenztreffer gibt. Ihr Ort ist ungeprüft (z.B. "Schleswig-Holstein") und
     würde beim Abgleich auf neue Funde übertragen.
+    """
+    return ortslage.astype(str).str.strip().str.lower() == "inaturalist"
+
+
+def check_reference_entries(mtb_ref_df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Sucht in der ganzen Referenzliste die Einträge, die zu prüfen sind.
+
+    Das sind iNaturalist-Einträge sowie Einträge ohne Koordinaten oder mit
+    Koordinaten außerhalb aller Gemeinden (z.B. Meer, Ausland).
 
     Returns:
-        Je Eintrag eine Zeile (Schema: INAT_REFERENCE_COLUMNS), Zahlen mit
-        deutschem Komma. Leer, wenn keine gefunden wurden. Der Vorschlag bleibt
-        leer, wenn der Eintrag keine Koordinaten hat oder in keiner Gemeinde liegt.
+        Je betroffenem Eintrag eine Zeile (Schema: REFERENCE_CHECK_COLUMNS),
+        "Hinweis" nennt die Gründe, Zahlen mit deutschem Komma.
     """
-    lage_col = resolve_column(mtb_ref_df, "BASIS_ortslage")
-    if lage_col is None:
-        return pd.DataFrame(columns=INAT_REFERENCE_COLUMNS)
-    lage = mtb_ref_df[lage_col].astype("string").str.strip().str.lower()
-    hits = mtb_ref_df[(lage == "inaturalist").fillna(False)]
-    if hits.empty:
-        return pd.DataFrame(columns=INAT_REFERENCE_COLUMNS)
-    result = pd.DataFrame({"Zeile": hits.index + 2}, index=hits.index)
-    for column in INAT_REFERENCE_COLUMNS[1:]:
-        result[column] = copy_column(hits, column)
+    result = pd.DataFrame({"Zeile": mtb_ref_df.index + 2}, index=mtb_ref_df.index)
+    for column in REFERENCE_CHECK_COLUMNS[1:]:
+        result[column] = copy_column(mtb_ref_df, column)
     for column in ("MTB", "ostwert2", "nordwert2"):
         result[column] = result[column].str.replace(".", ",", regex=False)
-    gemeinde = find_gemeinden(
-        copy_numeric_column(hits, "ostwert2"), copy_numeric_column(hits, "nordwert2")
-    )
-    result["Vorschlag_BASIS_ort"] = gemeinde.reindex(hits.index).fillna("")
-    return result
+
+    reasons = {HINT_INAT: is_inat_reference(result["BASIS_ortslage"])}
+    result["Vorschlag_BASIS_ort"] = ""
+    # Ohne Koordinaten-Spalten findet kein Abgleich statt (load_mtb_reference warnt)
+    if {"ostwert2", "nordwert2"} <= set(mtb_ref_df.columns):
+        ost = copy_numeric_column(mtb_ref_df, "ostwert2")
+        nord = copy_numeric_column(mtb_ref_df, "nordwert2")
+        gemeinde = find_gemeinden(ost, nord).reindex(mtb_ref_df.index)
+        result["Vorschlag_BASIS_ort"] = gemeinde.fillna("")
+        missing = ost.isna() | nord.isna()
+        reasons[HINT_OUTSIDE] = gemeinde.isna() & ~missing
+        reasons[HINT_MISSING] = missing
+
+    result["Hinweis"] = ""
+    for hint, affected in reasons.items():
+        result.loc[affected, "Hinweis"] += f", {hint}"
+    result["Hinweis"] = result["Hinweis"].str.removeprefix(", ")
+    return result[result["Hinweis"] != ""]
 
 
 def map_taxonomy(df_in: pd.DataFrame, out_df: pd.DataFrame) -> None:

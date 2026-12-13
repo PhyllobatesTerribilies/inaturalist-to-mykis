@@ -466,11 +466,19 @@ Enthält die Liste solche Einträge, fragt das Programm vor der Konvertierung na
 | Nein    | Abbruch, die Ziel-Datei bleibt unverändert. Die Einträge können jetzt in der Referenzliste korrigiert oder gelöscht werden. |
 | Ja      | Die Konvertierung läuft weiter, die Einträge werden wie alle anderen verwendet und in der Log-Datei vermerkt.      |
 
-In beiden Fällen entsteht im Ordner `logs` die Datei `…_fundortliste_inaturalist.csv`. Sie enthält alle betroffenen Einträge mit ihrer Excel-Zeile in der Referenzliste, Ort, MTB und Koordinaten. Die Spalte `Vorschlag_BASIS_ort` nennt die amtliche Gemeinde an diesen Koordinaten.
+In beiden Fällen stehen die betroffenen Einträge in der Datei `…_fundortliste_pruefen.csv` im Ordner `logs`.
 
 **Liste überarbeiten:** Für jeden Eintrag einen richtigen Ort **und** eine eigene Ortslage eintragen oder den Eintrag löschen. Bleibt die Ortslage „iNaturalist“ stehen, fragt das Programm beim nächsten Mal wieder nach. Beim Löschen von unten nach oben arbeiten, sonst stimmen die Excel-Zeilen der CSV-Datei nicht mehr.
 
 > ⚠️ Der Vorschlag ist nur so genau wie die Koordinaten. Stammt ein Eintrag von einer verdeckten (obscured) Beobachtung, kann die vorgeschlagene Gemeinde falsch sein. Ein Hinweis darauf ist ein Ort wie „Schleswig-Holstein“.
+
+**Liste zum Prüfen:** Das Programm prüft bei jeder Konvertierung die ganze Referenzliste. Die Datei `…_fundortliste_pruefen.csv` enthält alle Einträge, die zu prüfen sind. Die Spalte `Hinweis` nennt den Grund:
+
+- **iNaturalist-Eintrag:** Die Ortslage ist „iNaturalist“.
+- **Koordinaten in keiner deutschen Gemeinde:** Der Punkt liegt z. B. im Meer oder im Ausland. An der Küste und im Ausland kann das richtig sein.
+- **Keine Koordinaten**
+
+`Zeile` ist die Excel-Zeile in der Referenzliste, `Vorschlag_BASIS_ort` die amtliche Gemeinde an den Koordinaten. Nur bei iNaturalist-Einträgen fragt das Programm nach, die anderen meldet es im Protokoll-Fenster und in der Log-Datei.
 
 Folgende Daten werden übertragen:
 
@@ -619,7 +627,7 @@ Zusätzlich zur `.log`-Datei erzeugt das Programm – je nach gewählten Listen 
 | Datei                | Wird erstellt             | Inhalt                                                                                                                                                                                                 |
 | -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `…_changes.csv`      | mit Fundort-Referenzliste | Eine Zeile je zugeordnetem Fundort mit den originalen Geokoordinaten (`ostwert2_original`/`nordwert2_original`) und allen Feldänderungen (`MTB_alt`/`MTB_neu` und je Ortsfeld ein `_alt`/`_neu`-Paar). |
-| `…_fundortliste_inaturalist.csv` | mit Fundort-Referenzliste, die Einträge mit der Ortslage „iNaturalist“ enthält | Alle diese Einträge mit Excel-Zeile, Ort, Vorschlag für den Ort, MTB und Koordinaten zum Überarbeiten der Referenzliste (siehe 4.4). |
+| `…_fundortliste_pruefen.csv` | mit Fundort-Referenzliste, wenn sie Einträge enthält, die zu prüfen sind | Alle diese Einträge mit Excel-Zeile, Ort, Vorschlag für den Ort, Hinweis, MTB und Koordinaten (siehe 4.4). |
 | `…_namen.csv`        | mit Namensliste           | Eine Zeile je ersetztem Erfasser: `id`, `user_id`, `user_login`, `user_name`, `erfasser_alt`, `erfasser_neu`.                                                                                          |
 | `…_namen_unique.csv` | mit Namensliste           | Wie oben, aber jeder Name nur **einmal**, mit Spalte `anzahl` (wie oft er vorkam).                                                                                                                     |
 

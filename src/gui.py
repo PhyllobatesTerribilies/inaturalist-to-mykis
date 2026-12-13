@@ -29,8 +29,11 @@ from src.convert import (
     CHANGE_LOG_COLUMNS,
     NAME_CHANGE_LOG_COLUMNS,
     NAME_UNIQUE_LOG_COLUMNS,
+    HINT_MISSING,
+    HINT_OUTSIDE,
+    check_reference_entries,
     dedupe_name_changes,
-    find_inat_reference_entries,
+    is_inat_reference,
     map_inat_to_mykis,
 )
 from src.io_validate import (
@@ -686,13 +689,28 @@ class App(tk.Tk):
             daemon=True,
         ).start()
 
+    @staticmethod
+    def _reference_hints(entries: pd.DataFrame) -> list[str]:
+        """Je Koordinaten-Problem eine Zeile mit den zu prüfenden Excel-Zeilen."""
+        hints = []
+        for hint in (HINT_OUTSIDE, HINT_MISSING):
+            rows = entries.loc[
+                entries["Hinweis"].str.contains(hint, regex=False), "Zeile"
+            ]
+            if not rows.empty:
+                hints.append(
+                    f"{len(rows)} Einträge der Fundort-Referenzliste: {hint}, "
+                    f"bitte prüfen – Zeile {', '.join(map(str, rows))}"
+                )
+        return hints
+
     def _confirm_inat_references(
         self, ref: Path, entries: pd.DataFrame, list_path: Path
     ) -> bool:
         """
         Warnt vor iNaturalist-Einträgen in der Fundort-Referenzliste.
 
-        Alle Einträge stehen in der CSV ``list_path``, der Dialog zeigt Beispiele.
+        Die Einträge stehen in der CSV ``list_path``, der Dialog zeigt Beispiele.
 
         Returns:
             True, wenn trotzdem konvertiert werden soll.
@@ -715,7 +733,7 @@ class App(tk.Tk):
                     f"Die Fundort-Referenzliste enthält {len(entries)} Einträge "
                     f"mit der Ortslage „iNaturalist“:\n\n"
                     f"{examples}\n\n"
-                    f"Alle betroffenen Einträge stehen in dieser Datei:\n{list_path}\n\n"
+                    f"Alle zu prüfenden Einträge stehen in dieser Datei:\n{list_path}\n\n"
                     f"Empfohlen: „Nein“ wählen und diese Einträge in {ref.name} "
                     f"zuerst korrigieren oder löschen.\n\n"
                     f"Trotzdem mit der Konvertierung fortfahren?",
@@ -807,33 +825,49 @@ class App(tk.Tk):
                 self.log("  ✅ Alle benötigten Spalten vorhanden.")
 
             # -----------------------------------------------------------------
-            # 2a. Fundort-Referenzliste auf alte iNaturalist-Einträge prüfen
+            # 2a. Fundort-Referenzliste prüfen: Koordinaten außerhalb von Gemeinden
+            #     (nur Hinweis) und alte iNaturalist-Einträge (Rückfrage)
             # -----------------------------------------------------------------
             timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-            inat_list: Path | None = None
+            ref_warnings: list[str] = []
             if ref is not None and ref.is_file():
                 self.log("\n🔍 Prüfe Fundort-Referenzliste...")
-                inat_refs = find_inat_reference_entries(read_any_table(ref))
-                if inat_refs.empty:
-                    self.log("  ✅ Keine iNaturalist-Einträge gefunden.")
+                to_check = check_reference_entries(read_any_table(ref))
+                if to_check.empty:
+                    self.log("  ✅ Keine zu prüfenden Einträge gefunden.")
                 else:
-                    inat_list = (
+                    check_list = (
                         self._logs_dir()
-                        / f"inat_to_mykis_{timestamp}_fundortliste_inaturalist.csv"
+                        / f"inat_to_mykis_{timestamp}_fundortliste_pruefen.csv"
                     )
-                    inat_refs.to_csv(
-                        inat_list, sep=";", index=False, encoding="utf-8-sig"
+                    to_check.to_csv(
+                        check_list, sep=";", index=False, encoding="utf-8-sig"
                     )
                     saved_logs.append(
-                        ("iNaturalist-Einträge der Fundort-Referenzliste", inat_list)
+                        ("Zu prüfende Einträge der Fundort-Referenzliste", check_list)
                     )
-                    if not self._confirm_inat_references(ref, inat_refs, inat_list):
-                        self.log(
-                            "\n❌ Abgebrochen: Bitte zuerst die Fundort-Referenzliste "
-                            "überarbeiten. Die Ziel-Datei wurde nicht verändert."
+                    ref_warnings = self._reference_hints(to_check)
+                    for line in ref_warnings:
+                        self.log(f"  ⚠️  {line}")
+
+                    inat_refs = to_check[is_inat_reference(to_check["BASIS_ortslage"])]
+                    if not inat_refs.empty:
+                        ref_warnings.insert(
+                            0,
+                            f"{len(inat_refs)} iNaturalist-Einträge in der "
+                            f"Fundort-Referenzliste – trotzdem fortgefahren",
                         )
-                        finish_logs()
-                        return
+                        if not self._confirm_inat_references(
+                            ref, inat_refs, check_list
+                        ):
+                            self.log(
+                                "\n❌ Abgebrochen: Bitte zuerst die "
+                                "Fundort-Referenzliste überarbeiten. "
+                                "Die Ziel-Datei wurde nicht verändert."
+                            )
+                            finish_logs()
+                            return
+                    ref_warnings.append(f"Liste: {check_list.name}")
 
             # -----------------------------------------------------------------
             # 3. Konvertierung
@@ -856,12 +890,9 @@ class App(tk.Tk):
             log_to_file(f"{'='*70}")
             log_to_file("")
 
-            if inat_list is not None:
-                log_to_file(
-                    f"Warnung: {len(inat_refs)} iNaturalist-Einträge in der "
-                    f"Fundort-Referenzliste – trotzdem fortgefahren "
-                    f"(Liste: {inat_list.name})"
-                )
+            if ref_warnings:
+                for line in ref_warnings:
+                    log_to_file(f"Warnung: {line}")
                 log_to_file("")
 
             # Zweites Log: Änderungen der Fundort-Zuordnung als CSV (nur mit
